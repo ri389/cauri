@@ -31,6 +31,7 @@ export const myDueSchema = z.object({
   contributionId: idSchema,
   tontineId: idSchema,
   tontineName: z.string(),
+  roundId: idSchema,
   roundNumber: z.number().int(),
   dueDate: calendarDateSchema,
   amountDue: fcfaSchema,

@@ -4,6 +4,7 @@ import {
   idSchema,
   myDashboardSchema,
   paginationQuerySchema,
+  pendingDeclarationListSchema,
   roundDetailSchema,
   roundListSchema,
   tontineDashboardSchema,
@@ -66,6 +67,21 @@ export const readRoutes: FastifyPluginCallbackZod<AppContext> = (app, ctx, done)
       },
     },
     (request) => rounds.listRounds(userId(request), request.params.tontineId),
+  );
+
+  app.get(
+    '/tontines/:tontineId/pending-declarations',
+    {
+      onRequest: authenticate,
+      schema: {
+        ...secured,
+        tags: ['Payments'],
+        summary: 'Declarations waiting for my review (organizer)',
+        params: tontineParams,
+        response: { 200: pendingDeclarationListSchema, ...errorResponses(401, 403, 404) },
+      },
+    },
+    (request) => rounds.pendingDeclarations(userId(request), request.params.tontineId),
   );
 
   app.get(

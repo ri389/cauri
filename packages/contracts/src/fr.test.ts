@@ -1,7 +1,13 @@
 import { parseCalendarDate } from '@cauri/domain';
 import { describe, expect, it } from 'vitest';
 import { API_ERROR_CODES, errorMessageFr, errorMessagesFr } from './errors.js';
-import { formatDateFr, formatDueInFr, formatFcfa } from './fr.js';
+import {
+  formatDateFr,
+  formatDateShortFr,
+  formatDueInFr,
+  formatFcfa,
+  formatInstantFr,
+} from './fr.js';
 
 const NBSP = ' ';
 
@@ -31,11 +37,23 @@ describe('formatDueInFr', () => {
   it.each([
     [0, 'aujourd’hui'],
     [1, 'demain'],
-    [-1, 'hier'],
+    [-1, 'en retard d’1 jour'],
     [3, 'dans 3 jours'],
-    [-4, 'il y a 4 jours'],
+    [-4, 'en retard de 4 jours'],
   ])('describes %d days', (days, expected) => {
     expect(formatDueInFr(days)).toBe(expected);
+  });
+});
+
+describe('short dates and instants', () => {
+  it('abbreviates months', () => {
+    expect(formatDateShortFr(parseCalendarDate('2027-01-07'))).toBe('7 janv. 2027');
+    expect(formatDateShortFr(parseCalendarDate('2026-12-09'))).toBe('9 déc. 2026');
+  });
+
+  it('shows instants in Benin time (UTC+1)', () => {
+    expect(formatInstantFr('2027-01-04T09:12:00.000Z')).toBe('4 janv. 2027 · 10:12');
+    expect(formatInstantFr('2026-12-31T23:30:00.000Z')).toBe('1 janv. 2027 · 00:30');
   });
 });
 

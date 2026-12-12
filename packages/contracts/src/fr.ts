@@ -7,6 +7,7 @@ import type {
   PaymentMethod,
   PayoutOrderMode,
   TontineStatus,
+  Urgency,
 } from '@cauri/domain';
 
 /**
@@ -23,7 +24,7 @@ export const frequencyLabelsFr: Readonly<Record<Frequency, string>> = {
 };
 
 export const payoutOrderModeLabelsFr: Readonly<Record<PayoutOrderMode, string>> = {
-  MANUAL: 'Fixé par l’organisateur',
+  MANUAL: 'Manuel',
   RANDOM_DRAW: 'Tirage au sort',
 };
 
@@ -34,22 +35,30 @@ export const paymentMethodLabelsFr: Readonly<Record<PaymentMethod, string>> = {
 };
 
 export const contributionStatusLabelsFr: Readonly<Record<ContributionDisplayStatus, string>> = {
-  PENDING: 'En attente',
-  DECLARED: 'Déclarée',
-  CONFIRMED: 'Confirmée',
+  PENDING: 'À payer',
+  DECLARED: 'En attente',
+  CONFIRMED: 'Payé',
   LATE: 'En retard',
 };
 
+export const urgencyLabelsFr: Readonly<Record<Urgency, string>> = {
+  DONE: 'Fait',
+  OVERDUE: 'En retard',
+  DUE_TODAY: 'Aujourd’hui',
+  DUE_SOON: 'Bientôt',
+  UPCOMING: 'À venir',
+};
+
 export const tontineStatusLabelsFr: Readonly<Record<TontineStatus, string>> = {
-  DRAFT: 'Inscriptions ouvertes',
-  MEMBERS_LOCKED: 'Liste validée',
+  DRAFT: 'Brouillon',
+  MEMBERS_LOCKED: 'Membres validés',
   ACTIVE: 'En cours',
   COMPLETED: 'Terminée',
   CANCELLED: 'Annulée',
 };
 
 export const roleLabelsFr: Readonly<Record<MembershipRole, string>> = {
-  ORGANIZER: 'Organisateur',
+  ORGANIZER: 'Organisateur·rice',
   MEMBER: 'Membre',
 };
 
@@ -122,7 +131,39 @@ export function formatDateFr(date: CalendarDate, options: { weekday?: boolean } 
 export function formatDueInFr(daysUntilDue: number): string {
   if (daysUntilDue === 0) return 'aujourd’hui';
   if (daysUntilDue === 1) return 'demain';
-  if (daysUntilDue === -1) return 'hier';
   const days = Math.abs(daysUntilDue);
-  return daysUntilDue > 0 ? `dans ${days} jours` : `il y a ${days} jours`;
+  if (daysUntilDue > 0) return `dans ${days} jours`;
+  return days === 1 ? 'en retard d’1 jour' : `en retard de ${days} jours`;
+}
+
+const SHORT_MONTHS_FR = [
+  'janv.',
+  'févr.',
+  'mars',
+  'avr.',
+  'mai',
+  'juin',
+  'juil.',
+  'août',
+  'sept.',
+  'oct.',
+  'nov.',
+  'déc.',
+] as const;
+
+/** `2027-01-07` → `7 janv. 2027`, for lists and cards. */
+export function formatDateShortFr(date: CalendarDate): string {
+  const [year, month, day] = date.split('-').map(Number) as [number, number, number];
+  return `${String(day)} ${SHORT_MONTHS_FR[month - 1] ?? ''} ${year}`;
+}
+
+/** Benin (Africa/Porto-Novo) is UTC+1 all year round, without daylight saving time. */
+const BENIN_OFFSET_MS = 60 * 60 * 1000;
+
+/** An instant in Benin time: `4 janv. 2027 · 10:12`. */
+export function formatInstantFr(iso: string): string {
+  const local = new Date(new Date(iso).getTime() + BENIN_OFFSET_MS);
+  const date = local.toISOString().slice(0, 10) as CalendarDate;
+  const time = local.toISOString().slice(11, 16);
+  return `${formatDateShortFr(date)} · ${time}`;
 }

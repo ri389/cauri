@@ -1,4 +1,4 @@
-import type { RoundDetail, RoundList } from '@cauri/contracts';
+import type { PendingDeclarationList, RoundDetail, RoundList } from '@cauri/contracts';
 import { assertCan, type CalendarDate } from '@cauri/domain';
 import type { PrismaClient } from '../../generated/prisma/client.js';
 import { requireActor, type Tx } from '../../db/transactions.js';
@@ -6,10 +6,13 @@ import { notFound } from '../../lib/api-error.js';
 import { today, type Clock } from '../../lib/clock.js';
 import {
   contributionInclude,
+  declarationInclude,
   payoutInclude,
   toContributionDto,
+  toDeclarationDto,
   toPayoutDto,
 } from '../payments/mappers.js';
+import { toCalendarDate } from '../../lib/dates.js';
 import { loadTontineFacts, toRoundSummaryDto, type TontineFacts } from './facts.js';
 
 /**
@@ -30,6 +33,35 @@ export class RoundService {
     const day = today(clock);
     return {
       items: facts.rows.map((row) => toRoundSummaryDto(row, facts, tontine.gracePeriodDays, day)),
+    };
+  }
+
+  /** Declarations waiting for the organizer's review, oldest first. */
+  async pendingDeclarations(userId: string, tontineId: string): Promise<PendingDeclarationList> {
+    const { prisma } = this.deps;
+    assertCan(await requireActor(prisma, tontineId, userId), 'declaration.review');
+    const rows = await prisma.paymentDeclaration.findMany({
+      where: { status: 'SUBMITTED', contribution: { round: { tontineId } } },
+      include: {
+        ...declarationInclude,
+        contribution: {
+          select: {
+            membership: { select: { id: true, user: { select: { displayName: true } } } },
+            round: { select: { id: true, number: true, dueDate: true } },
+          },
+        },
+      },
+      orderBy: [{ declaredAt: 'asc' }, { id: 'asc' }],
+    });
+    return {
+      items: rows.map((row) => ({
+        declaration: toDeclarationDto(row),
+        roundId: row.contribution.round.id,
+        roundNumber: row.contribution.round.number,
+        dueDate: toCalendarDate(row.contribution.round.dueDate),
+        membershipId: row.contribution.membership.id,
+        displayName: row.contribution.membership.user.displayName,
+      })),
     };
   }
 

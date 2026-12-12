@@ -72,6 +72,7 @@ export class DashboardService {
         include: {
           round: {
             select: {
+              id: true,
               number: true,
               dueDate: true,
               tontine: { select: { id: true, name: true, gracePeriodDays: true } },
@@ -109,6 +110,7 @@ export class DashboardService {
         contributionId: c.id,
         tontineId: c.round.tontine.id,
         tontineName: c.round.tontine.name,
+        roundId: c.round.id,
         roundNumber: c.round.number,
         dueDate,
         amountDue: c.amountDue,

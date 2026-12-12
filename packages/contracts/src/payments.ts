@@ -92,3 +92,21 @@ export const payoutSchema = z
   })
   .meta({ id: 'Payout' });
 export type Payout = z.infer<typeof payoutSchema>;
+
+/** A declaration waiting for the organizer, with what it pays. */
+export const pendingDeclarationSchema = z
+  .object({
+    declaration: declarationSchema,
+    roundId: idSchema,
+    roundNumber: z.number().int(),
+    dueDate: calendarDateSchema,
+    membershipId: idSchema,
+    displayName: z.string(),
+  })
+  .meta({ id: 'PendingDeclaration' });
+export type PendingDeclaration = z.infer<typeof pendingDeclarationSchema>;
+
+export const pendingDeclarationListSchema = z
+  .object({ items: z.array(pendingDeclarationSchema) })
+  .meta({ id: 'PendingDeclarationList' });
+export type PendingDeclarationList = z.infer<typeof pendingDeclarationListSchema>;

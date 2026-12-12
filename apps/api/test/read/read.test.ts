@@ -4,6 +4,7 @@ import {
   contributionSchema,
   memberListSchema,
   myDashboardSchema,
+  pendingDeclarationListSchema,
   roundDetailSchema,
   roundListSchema,
   tontineDashboardSchema,
@@ -226,6 +227,27 @@ describe('tontine dashboard', () => {
   });
 });
 
+describe('pending declarations', () => {
+  it('lists what the organizer has to review, and only to them', async () => {
+    const { organizer, first, round, tontine } = await tontineInProgress();
+    const list = expectBody(
+      await organizer.api.get(`/tontines/${tontine.id}/pending-declarations`),
+      200,
+      pendingDeclarationListSchema,
+    );
+    expect(list.items).toHaveLength(1);
+    expect(at(list.items, 0)).toMatchObject({
+      roundId: round.id,
+      roundNumber: 1,
+      dueDate: '2027-01-05',
+      displayName: first.displayName,
+      declaration: { status: 'SUBMITTED', amount: 10_000 },
+    });
+    const forMember = await first.api.get(`/tontines/${tontine.id}/pending-declarations`);
+    expect(expectStatus(forMember, 403)).toMatchObject({ code: 'FORBIDDEN' });
+  });
+});
+
 describe('members', () => {
   it('have a standing once the tontine has started', async () => {
     const { organizer, first, second, tontine } = await tontineInProgress();
@@ -267,6 +289,12 @@ describe('my dashboard', () => {
     expect(organizers.pendingReviews).toEqual([
       { tontineId: tontine.id, tontineName: tontine.name, count: 1 },
     ]);
+  });
+
+  it('links each due to its round', async () => {
+    const { second, round } = await tontineInProgress();
+    const mine = expectBody(await second.api.get('/me/dashboard'), 200, myDashboardSchema);
+    expect(at(mine.dues, 0).roundId).toBe(round.id);
   });
 
   it('is empty for a newcomer', async () => {
