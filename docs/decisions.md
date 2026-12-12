@@ -183,3 +183,23 @@ Les entrées ne sont jamais réécrites : si une décision change, une nouvelle 
 
 - **Contexte** : sur le poste de développement, les ports 3000, 3001, 4000 et 4100 sont occupés par d'autres projets.
 - **Décision** : l'API écoute sur le port **4580** par défaut, et le site web utilisera le **3580**. Les deux restent configurables.
+
+## D-023 — Services applicatifs sans couche « repository »
+
+- **Contexte** : la proposition initiale prévoyait des repositories pour isoler Prisma.
+- **Options** : repositories (une interface par agrégat, qu'on peut simuler) ; services qui utilisent Prisma directement.
+- **Décision** : chaque module (`src/modules/<module>`) a un service qui utilise Prisma directement. Les règles métier restent dans `@cauri/domain`, pure et testée à part, et les services sont testés contre un vrai PostgreSQL.
+- **Raison** : Prisma est déjà une couche d'accès typée. Ajouter une couche de repositories doublerait le code sans rendre les tests plus fiables : ce sont les garanties de PostgreSQL (verrous, contraintes, privilèges) qu'il faut tester, et une couche simulée les masquerait.
+
+## D-024 — Détails de l'authentification
+
+- **Contrôle de la session à chaque requête** : en plus de la signature du JWT, l'API vérifie que la session existe et n'est pas révoquée (une lecture par clé primaire). Une déconnexion, un changement de mot de passe ou un vol détecté prennent donc effet immédiatement, sans attendre l'expiration des 15 minutes.
+- **Rotation atomique** : un jeton de rafraîchissement est consommé par un `UPDATE … WHERE used_at IS NULL`. Quand deux requêtes arrivent en même temps, une seule gagne ; l'autre profite de la fenêtre de tolérance de 10 secondes.
+- **Énumération des comptes** : une connexion avec un numéro inconnu vérifie quand même un hash factice. La réponse et le temps de réponse sont ainsi les mêmes que pour un mauvais mot de passe.
+- **Limites** :
+  - par adresse IP sur les endpoints sensibles (`@fastify/rate-limit`, 10 par minute par défaut) ;
+  - par numéro de téléphone après 5 échecs en 15 minutes.
+
+  Le compteur par numéro est gardé en mémoire, ce qui suffit pour une seule instance de l'API ; il passera dans PostgreSQL ou Redis si l'API est répliquée.
+
+- **Mauvais mot de passe actuel** lors d'un changement de mot de passe : l'API répond `422` et non `401`. Un client qui reçoit `401` déconnecte l'utilisateur, ce qui serait ici une erreur.

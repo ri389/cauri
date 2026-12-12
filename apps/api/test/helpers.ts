@@ -5,6 +5,8 @@ import { createPrismaClient, type PrismaClient } from '../src/db/prisma.js';
 import type { Clock } from '../src/lib/clock.js';
 import { testDatabaseUrls } from './database-urls.js';
 
+export const TEST_JWT_SECRET = 'test-secret-that-is-at-least-32-characters-long';
+
 export interface TestContext {
   app: App;
   prisma: PrismaClient;
@@ -12,11 +14,15 @@ export interface TestContext {
 }
 
 /** A full application wired to the test database, as the restricted app role. */
-export async function createTestContext(options: { clock?: Clock } = {}): Promise<TestContext> {
+export async function createTestContext(
+  options: { clock?: Clock; authRateLimitPerMinute?: number } = {},
+): Promise<TestContext> {
   const env = parseEnv({
     NODE_ENV: 'test',
     LOG_LEVEL: 'silent',
     DATABASE_URL: testDatabaseUrls().appUrl,
+    JWT_ACCESS_SECRET: TEST_JWT_SECRET,
+    AUTH_RATE_LIMIT_PER_MINUTE: String(options.authRateLimitPerMinute ?? 10_000),
   });
   const prisma = createPrismaClient(env.DATABASE_URL);
   const app = await buildApp({ env, prisma, ...(options.clock ? { clock: options.clock } : {}) });

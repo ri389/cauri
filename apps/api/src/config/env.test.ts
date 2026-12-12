@@ -3,6 +3,7 @@ import { InvalidEnvironmentError, parseEnv } from './env.js';
 
 const validEnv = {
   DATABASE_URL: 'postgresql://cauri:cauri@localhost:5436/cauri',
+  JWT_ACCESS_SECRET: 'x'.repeat(32),
 };
 
 describe('parseEnv', () => {
@@ -14,6 +15,8 @@ describe('parseEnv', () => {
       LOG_LEVEL: 'info',
       TRUST_PROXY: false,
       DATABASE_URL: validEnv.DATABASE_URL,
+      JWT_ACCESS_SECRET: validEnv.JWT_ACCESS_SECRET,
+      AUTH_RATE_LIMIT_PER_MINUTE: 10,
     });
   });
 
@@ -28,15 +31,25 @@ describe('parseEnv', () => {
 
   it('treats empty strings as missing values', () => {
     expect(parseEnv({ ...validEnv, LOG_LEVEL: '' }).LOG_LEVEL).toBe('info');
-    expect(() => parseEnv({ DATABASE_URL: '' })).toThrow(InvalidEnvironmentError);
+    expect(() => parseEnv({ ...validEnv, DATABASE_URL: '' })).toThrow(InvalidEnvironmentError);
   });
 
   it('rejects a missing DATABASE_URL', () => {
-    expect(() => parseEnv({})).toThrow(/DATABASE_URL/);
+    expect(() => parseEnv({ JWT_ACCESS_SECRET: validEnv.JWT_ACCESS_SECRET })).toThrow(
+      /DATABASE_URL/,
+    );
+  });
+
+  it('requires a long enough JWT secret', () => {
+    expect(() => parseEnv({ ...validEnv, JWT_ACCESS_SECRET: 'short' })).toThrow(
+      /JWT_ACCESS_SECRET/,
+    );
   });
 
   it('rejects a non-PostgreSQL database URL', () => {
-    expect(() => parseEnv({ DATABASE_URL: 'mysql://localhost/cauri' })).toThrow(/postgresql:\/\//);
+    expect(() => parseEnv({ ...validEnv, DATABASE_URL: 'mysql://localhost/cauri' })).toThrow(
+      /postgresql:\/\//,
+    );
   });
 
   it('reports every invalid variable at once', () => {

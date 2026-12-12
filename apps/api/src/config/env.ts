@@ -26,6 +26,10 @@ export const envSchema = z.object({
   DATABASE_URL: optional(
     z.url({ protocol: /^postgres(ql)?$/, error: 'must be a postgresql:// connection URL' }),
   ),
+  /** HS256 key of the access tokens: at least 32 random characters. */
+  JWT_ACCESS_SECRET: optional(z.string().min(32, 'must be at least 32 characters')),
+  /** Per-IP limit on credential endpoints (register, login, refresh). */
+  AUTH_RATE_LIMIT_PER_MINUTE: optional(z.coerce.number().int().min(1).default(10)),
 });
 
 export type Env = z.infer<typeof envSchema>;

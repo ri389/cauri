@@ -2,7 +2,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { buildApp } from '../../src/app.js';
 import { parseEnv } from '../../src/config/env.js';
 import { createPrismaClient } from '../../src/db/prisma.js';
-import { createTestContext, type TestContext } from '../helpers.js';
+import { createTestContext, TEST_JWT_SECRET, type TestContext } from '../helpers.js';
 
 let ctx: TestContext;
 
@@ -51,6 +51,7 @@ describe('readiness without a database', () => {
       NODE_ENV: 'test',
       LOG_LEVEL: 'silent',
       DATABASE_URL: 'postgresql://nobody:nothing@127.0.0.1:1/none',
+      JWT_ACCESS_SECRET: TEST_JWT_SECRET,
     });
     const prisma = createPrismaClient(env.DATABASE_URL);
     const app = await buildApp({ env, prisma });

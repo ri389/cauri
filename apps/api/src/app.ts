@@ -12,6 +12,11 @@ import type { PrismaClient } from './db/prisma.js';
 import { registerErrorHandling } from './http/error-handler.js';
 import { registerOpenApi } from './http/openapi.js';
 import { systemClock, type Clock } from './lib/clock.js';
+import { AuthService } from './modules/auth/auth-service.js';
+import { LoginThrottle } from './modules/auth/login-throttle.js';
+import { argon2Hasher } from './modules/auth/passwords.js';
+import { authRoutes } from './modules/auth/routes.js';
+import { AccessTokens } from './modules/auth/tokens.js';
 import { healthRoutes } from './routes/health.js';
 
 /** Dependencies shared by every route plugin (explicit, easy to fake in tests). */
@@ -19,6 +24,13 @@ export interface AppContext {
   env: Env;
   prisma: PrismaClient;
   clock: Clock;
+  auth: AuthService;
+}
+
+export interface AppDependencies {
+  env: Env;
+  prisma: PrismaClient;
+  clock?: Clock;
 }
 
 export const API_PREFIX = '/api/v1';
@@ -40,9 +52,17 @@ function loggerOptions(env: Env): FastifyServerOptions['logger'] {
  * dependencies through {@link AppContext}, so tests can inject a test database
  * and a fixed clock.
  */
-export async function buildApp(deps: Omit<AppContext, 'clock'> & { clock?: Clock }) {
-  const context: AppContext = { ...deps, clock: deps.clock ?? systemClock };
-  const { env } = context;
+export async function buildApp(deps: AppDependencies) {
+  const { env, prisma } = deps;
+  const clock = deps.clock ?? systemClock;
+  const auth = new AuthService({
+    prisma,
+    clock,
+    accessTokens: new AccessTokens(env.JWT_ACCESS_SECRET, clock),
+    hasher: argon2Hasher,
+    throttle: new LoginThrottle(clock),
+  });
+  const context: AppContext = { env, prisma, clock, auth };
 
   const app = Fastify({
     logger: loggerOptions(env),
@@ -52,6 +72,7 @@ export async function buildApp(deps: Omit<AppContext, 'clock'> & { clock?: Clock
     genReqId: () => randomUUID(),
   }).withTypeProvider<ZodTypeProvider>();
 
+  app.decorateRequest('auth', null);
   app.setValidatorCompiler(validatorCompiler);
   app.setSerializerCompiler(serializerCompiler);
   registerErrorHandling(app);
@@ -67,6 +88,7 @@ export async function buildApp(deps: Omit<AppContext, 'clock'> & { clock?: Clock
   await registerOpenApi(app);
 
   await app.register(healthRoutes, context);
+  await app.register(authRoutes, { ...context, prefix: API_PREFIX });
 
   return app;
 }
