@@ -1,0 +1,121 @@
+import { expect, test, type Browser, type Page } from '@playwright/test';
+
+const PASSWORD = 'e2e-password-cauri';
+
+/** A fresh Benin mobile number per run, so the test can be replayed. */
+function randomPhone(): string {
+  const digits = String(Math.floor(Math.random() * 1_000_000)).padStart(6, '0');
+  return `0196${digits}`;
+}
+
+function isoDateIn(days: number): string {
+  const date = new Date(Date.now() + days * 86_400_000);
+  return date.toISOString().slice(0, 10);
+}
+
+async function register(page: Page, name: string, phone: string) {
+  await page.getByLabel('Nom affiché').fill(name);
+  await page.getByLabel('Numéro de téléphone').fill(phone);
+  await page.getByLabel('Mot de passe').fill(PASSWORD);
+  await page.getByRole('button', { name: 'Créer mon compte' }).click();
+}
+
+async function newPage(browser: Browser): Promise<Page> {
+  const context = await browser.newContext();
+  const page = await context.newPage();
+  // Irreversible actions ask for confirmation: accept them.
+  page.on('dialog', (dialog) => void dialog.accept());
+  return page;
+}
+
+async function expectToast(page: Page, text: string | RegExp) {
+  await expect(page.getByRole('status').filter({ hasText: text })).toBeVisible();
+}
+
+test('a tontine from creation to the first payout', async ({ browser }) => {
+  test.setTimeout(120_000);
+  const organizer = await newPage(browser);
+  const member = await newPage(browser);
+  const tontineName = `Tontine e2e ${Date.now().toString(36)}`;
+
+  // The organizer signs up and creates a tontine.
+  await organizer.goto('/connexion?mode=inscription');
+  await register(organizer, 'Aïcha Organisatrice', randomPhone());
+  await expect(organizer.getByRole('heading', { name: 'Bonjour, Aïcha' })).toBeVisible();
+
+  await organizer.getByRole('link', { name: 'Créer une tontine' }).first().click();
+  await organizer.getByLabel('Nom de la tontine').fill(tontineName);
+  await organizer.getByLabel('Montant par tour').fill('10000');
+  await expect(organizer.getByLabel('Montant par tour')).toHaveValue('10 000');
+  await organizer.getByLabel('Date de début').fill(isoDateIn(7));
+  await organizer.getByText('Manuel', { exact: true }).click();
+  await organizer.getByRole('button', { name: 'Créer la tontine' }).click();
+  await expect(organizer.getByRole('heading', { name: tontineName })).toBeVisible();
+
+  // The invitation link is ready to share.
+  const link = await organizer.getByText(/\/rejoindre\//).textContent();
+  expect(link).toBeTruthy();
+  const invitePath = new URL((link as string).trim()).pathname;
+
+  // A member opens the link, creates an account and joins.
+  await member.goto(invitePath);
+  await expect(member.getByRole('heading', { name: tontineName })).toBeVisible();
+  await member.getByRole('link', { name: 'Créer mon compte pour rejoindre' }).click();
+  await register(member, 'Bio Membre', randomPhone());
+  await member.getByRole('button', { name: 'Rejoindre la tontine' }).click();
+  await expect(member.getByText('La tontine n’a pas encore démarré')).toBeVisible();
+
+  // The organizer validates the list and starts the tontine.
+  await organizer.reload();
+  await expect(organizer.getByText('Bio Membre')).toBeVisible();
+  await organizer.getByRole('button', { name: 'Valider la liste des membres' }).click();
+  await expectToast(organizer, 'Liste des membres validée');
+  await organizer.getByRole('button', { name: 'Enregistrer cet ordre' }).click();
+  await expectToast(organizer, 'Ordre de passage enregistré');
+  await organizer.getByRole('button', { name: 'Démarrer la tontine' }).click();
+  await expectToast(organizer, 'La tontine a démarré');
+  await expect(organizer.getByRole('heading', { name: 'Tour 1 sur 2' })).toBeVisible();
+
+  // The member declares a Mobile Money payment.
+  await member.reload();
+  await member.getByRole('link', { name: 'J’ai payé le tour 1' }).click();
+  await member.getByLabel('Référence de la transaction').fill('MP-E2E-0001');
+  await member.getByRole('button', { name: /^Déclarer 10\s000/ }).click();
+  await expectToast(member, 'Paiement déclaré');
+  await expect(member.getByText('attend la confirmation')).toBeVisible();
+
+  // The organizer confirms it, then records their own payment in cash.
+  await organizer.reload();
+  await organizer.getByRole('link', { name: /Paiements à valider/ }).click();
+  await expect(organizer.getByText('MP-E2E-0001')).toBeVisible();
+  await organizer.getByRole('button', { name: 'Confirmer' }).click();
+  await expectToast(organizer, 'Paiement de Bio Membre confirmé');
+  await organizer.getByLabel('Membre et tour').selectOption({ index: 1 });
+  await organizer.getByRole('button', { name: 'Enregistrer un paiement en espèces' }).click();
+  await expectToast(organizer, 'Paiement de Aïcha Organisatrice enregistré');
+
+  // Everyone has paid: the pot can be paid out.
+  await organizer.getByRole('link', { name: 'Tableau de bord' }).click();
+  await organizer.getByText(/^Verser 20\s000/).click();
+  await organizer.getByText('Espèces').click();
+  await organizer.getByRole('button', { name: /Confirmer le versement/ }).click();
+  await expectToast(organizer, /versé \(tour 1\)/);
+
+  // The journal recorded every step, and its chain is intact.
+  await organizer.getByRole('link', { name: 'Journal' }).click();
+  await expect(organizer.getByText('Journal intègre ✓')).toBeVisible();
+  await expect(organizer.getByText(/a versé .* à/).first()).toBeVisible();
+});
+
+test('the login page rejects a wrong password', async ({ page }) => {
+  await page.goto('/connexion');
+  await page.getByLabel('Numéro de téléphone').fill(randomPhone());
+  await page.getByLabel('Mot de passe').fill('not-the-password');
+  await page.getByRole('button', { name: 'Se connecter' }).click();
+  await expect(page.locator('form [role=alert]')).toBeVisible();
+});
+
+test('signed-out visitors are sent to the login page', async ({ page }) => {
+  await page.goto('/profil');
+  await expect(page).toHaveURL(/\/connexion\?suivant=%2Fprofil/);
+});

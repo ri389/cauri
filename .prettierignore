@@ -3,3 +3,7 @@ dist/
 .next/
 coverage/
 .turbo/
+apps/api/src/generated/
+next-env.d.ts
+playwright-report/
+test-results/

@@ -1,0 +1,72 @@
+import 'server-only';
+import { unstable_rethrow } from 'next/navigation';
+import type { z } from 'zod';
+import { ApiProblem, ApiUnavailable } from './api';
+
+import type { ActionState } from './action-state';
+
+export type { ActionState };
+
+export const NETWORK_ERROR = 'Connexion impossible. Vérifiez votre réseau, puis réessayez.';
+
+/** French messages for invalid fields, by field name. */
+const FIELD_MESSAGES: Readonly<Record<string, string>> = {
+  phone: 'Entrez un numéro béninois valide, par exemple 01 97 00 00 01.',
+  password: 'Le mot de passe doit contenir au moins 8 caractères.',
+  newPassword: 'Le mot de passe doit contenir au moins 8 caractères.',
+  currentPassword: 'Entrez votre mot de passe actuel.',
+  displayName: 'Entrez un nom de 2 à 60 caractères.',
+  name: 'Entrez un nom de 2 à 60 caractères.',
+  contributionAmount: 'Entrez un montant entier entre 500 et 5 000 000 FCFA.',
+  startDate: 'Choisissez une date de début.',
+  frequency: 'Choisissez une fréquence.',
+  payoutOrderMode: 'Choisissez un ordre de passage.',
+  gracePeriodDays: 'Le délai de grâce va de 0 à 14 jours.',
+  method: 'Choisissez un moyen de paiement.',
+  reference: 'La référence fait au plus 64 caractères.',
+  reason: 'Expliquez le rejet en 3 à 280 caractères.',
+};
+
+const fieldMessage = (field: string) => FIELD_MESSAGES[field] ?? 'Valeur invalide.';
+
+/** Validates form input with a contract schema, with French messages per field. */
+export function parseForm<S extends z.ZodType>(
+  schema: S,
+  input: unknown,
+): { ok: true; data: z.output<S> } | { ok: false; state: ActionState } {
+  const parsed = schema.safeParse(input);
+  if (parsed.success) return { ok: true, data: parsed.data };
+  const fields: Record<string, string> = {};
+  for (const issue of parsed.error.issues) {
+    const field = String(issue.path[0] ?? '');
+    fields[field] ??= fieldMessage(field);
+  }
+  return { ok: false, state: { error: 'Vérifiez les champs signalés.', fields } };
+}
+
+/**
+ * Runs the body of a server action and turns API errors into form state.
+ * Redirects (and other Next.js control flow) pass through untouched.
+ */
+export async function attempt(body: () => Promise<ActionState | undefined>): Promise<ActionState> {
+  try {
+    return (await body()) ?? {};
+  } catch (error) {
+    unstable_rethrow(error);
+    if (error instanceof ApiProblem) {
+      const fields: Record<string, string> = {};
+      for (const { path } of error.fieldErrors) {
+        const field = path.split('.').at(-1) ?? '';
+        fields[field] ??= fieldMessage(field);
+      }
+      return { error: error.message, ...(Object.keys(fields).length > 0 ? { fields } : {}) };
+    }
+    if (error instanceof ApiUnavailable) return { error: NETWORK_ERROR };
+    throw error;
+  }
+}
+
+export const formText = (form: FormData, key: string): string => {
+  const value = form.get(key);
+  return typeof value === 'string' ? value : '';
+};

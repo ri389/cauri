@@ -15,8 +15,12 @@ pnpm install
 pnpm --filter @cauri/api db:migrate   # applique les migrations
 pnpm --filter @cauri/api db:seed      # données de démonstration
 pnpm --filter @cauri/api dev          # API sur http://localhost:4580
+pnpm --filter @cauri/web dev          # site sur http://localhost:3580
 pnpm check                # format, lint, types, tests
+pnpm --filter @cauri/web test:e2e     # parcours complet dans un navigateur (API démarrée)
 ```
+
+Avant le premier `test:e2e` : `pnpm --filter @cauri/web exec playwright install chromium`.
 
 Documentation de l'API : http://localhost:4580/docs (spécification OpenAPI : `/api/v1/openapi.json`).
 
@@ -26,6 +30,7 @@ Comptes de démonstration : `+2290197000001` (Akossiwa, organisatrice) à `+2290
 
 ```
 apps/api          API REST Fastify (/api/v1), Prisma, migrations
+apps/web          Site Next.js (rendu serveur, server actions, session en cookies httpOnly)
 packages/domain   Règles métier pures (tours, tirage vérifiable, statuts, journal d'audit)
 packages/contracts Schémas Zod partagés web + mobile, codes d'erreur, libellés français
 packages/config   Configuration TypeScript et ESLint partagée

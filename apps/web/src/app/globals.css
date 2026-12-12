@@ -1,0 +1,140 @@
+@import 'tailwindcss';
+
+/* Design tokens, taken from the validated mockup. */
+@theme {
+  --font-sans: var(--font-inter), system-ui, sans-serif;
+
+  --color-ink: #15201c;
+  --color-ink-soft: #34413b;
+  --color-muted: #56635d;
+  --color-faint: #6b7772;
+  --color-line: #e1e6e4;
+  --color-field: #c5ceca;
+  --color-canvas: #f4f6f5;
+  --color-track: #ecefee;
+  --color-sunken: #e4e9e7;
+
+  --color-brand: #0e4d64;
+  --color-brand-dark: #08384a;
+  --color-brand-soft: #e1eef3;
+  --color-brand-line: #bfd8e1;
+  --color-shell: #f3e6c8;
+
+  --color-ok: #1b6b36;
+  --color-ok-soft: #e2f3e7;
+  --color-ok-bright: #25a55f;
+  --color-wait: #7a4e00;
+  --color-wait-deep: #5c3a00;
+  --color-wait-soft: #fcefd2;
+  --color-wait-line: #f0d79c;
+  --color-wait-bright: #e8b44a;
+  --color-todo: #46524d;
+  --color-todo-soft: #ecefee;
+  --color-late: #a3231b;
+  --color-late-deep: #7a1a14;
+  --color-late-soft: #fbe3e1;
+  --color-late-line: #f1b9b4;
+  --color-late-dot: #d9534a;
+}
+
+@layer base {
+  html {
+    -webkit-text-size-adjust: 100%;
+  }
+  body {
+    @apply bg-canvas text-ink font-sans antialiased;
+    font-size: 16px;
+    line-height: 1.45;
+  }
+  a {
+    color: var(--color-brand);
+  }
+  a:hover {
+    color: var(--color-brand-dark);
+  }
+  :focus-visible {
+    outline: 3px solid var(--color-brand);
+    outline-offset: 2px;
+  }
+}
+
+@layer components {
+  .card {
+    @apply flex flex-col gap-2.5 rounded-2xl border border-line bg-white p-4;
+  }
+  .label {
+    @apply m-0 text-[13px] text-muted;
+  }
+  .amount {
+    @apply font-bold tabular-nums;
+  }
+  .big-amount {
+    @apply m-0 text-[30px] font-extrabold tracking-tight tabular-nums;
+  }
+  .title {
+    @apply m-0 text-xl font-bold tracking-tight;
+  }
+
+  .btn {
+    @apply box-border inline-flex min-h-12 cursor-pointer items-center justify-center gap-2 rounded-xl border-0 px-[18px] text-base font-semibold no-underline transition-colors disabled:cursor-not-allowed;
+  }
+  .btn-primary {
+    @apply bg-brand text-white hover:bg-brand-dark hover:text-white disabled:bg-[#dce2e0] disabled:text-faint;
+  }
+  .btn-secondary {
+    @apply border-[1.5px] border-solid border-brand bg-white text-brand hover:bg-brand-soft disabled:border-field disabled:text-faint;
+  }
+  .btn-danger {
+    @apply border-[1.5px] border-solid border-[#e2a8a3] bg-white text-late hover:bg-late-soft hover:text-late;
+  }
+  .btn-danger-solid {
+    @apply bg-late text-white hover:bg-late-deep hover:text-white;
+  }
+  .btn-success {
+    @apply bg-ok-bright text-white hover:bg-ok hover:text-white;
+  }
+  .btn-neutral {
+    @apply border-[1.5px] border-solid border-field bg-white text-ink-soft hover:bg-canvas;
+  }
+
+  .pill {
+    @apply inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[13px] font-semibold whitespace-nowrap;
+  }
+  .pill::before {
+    content: '';
+    @apply size-[7px] rounded-full bg-current;
+  }
+  .pill-ok {
+    @apply bg-ok-soft text-ok;
+  }
+  .pill-wait {
+    @apply bg-wait-soft text-wait;
+  }
+  .pill-todo {
+    @apply bg-todo-soft text-todo;
+  }
+  .pill-late {
+    @apply bg-late-soft text-late;
+  }
+  .pill-info {
+    @apply bg-brand-soft text-brand;
+  }
+
+  .input {
+    @apply box-border h-[50px] w-full rounded-xl border-[1.5px] border-solid border-field bg-white px-3.5 text-base text-ink;
+  }
+  .input:focus {
+    @apply border-brand outline-none;
+  }
+  .field {
+    @apply flex flex-col gap-1.5 text-sm font-semibold;
+  }
+
+  .avatar {
+    @apply flex size-10 flex-none items-center justify-center rounded-full bg-[#dce9ee] text-sm font-bold text-brand;
+  }
+
+  .skeleton {
+    @apply animate-pulse rounded-md bg-sunken;
+  }
+}
