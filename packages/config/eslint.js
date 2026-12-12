@@ -25,6 +25,8 @@ export function createConfig({ tsconfigRootDir }) {
           { argsIgnorePattern: '^_', varsIgnorePattern: '^_' },
         ],
         '@typescript-eslint/restrict-template-expressions': ['error', { allowNumber: true }],
+        // Conflicts with no-non-null-assertion (strict): explicit `as T` casts are preferred.
+        '@typescript-eslint/non-nullable-type-assertion-style': 'off',
         eqeqeq: ['error', 'always'],
         'no-console': 'error',
       },

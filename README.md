@@ -10,7 +10,7 @@ Prérequis : Node.js 22+, pnpm 9, Docker.
 
 ```bash
 cp .env.example .env
-docker compose up -d      # PostgreSQL 18
+docker compose up -d      # PostgreSQL 18 sur localhost:5436
 pnpm install
 pnpm check                # format, lint, types, tests
 ```
@@ -19,6 +19,7 @@ pnpm check                # format, lint, types, tests
 
 ```
 apps/api          API REST Fastify (/api/v1)
+packages/domain   Règles métier pures (tours, tirage vérifiable, statuts, journal d'audit)
 packages/config   Configuration TypeScript et ESLint partagée
 docs/decisions.md Journal des décisions techniques
 ```

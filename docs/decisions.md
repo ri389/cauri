@@ -132,3 +132,28 @@ Les entrées ne sont jamais réécrites : si une décision change, une nouvelle 
 
 - **Décision** : un schéma Zod par application. Les chaînes vides sont traitées comme absentes, et toutes les erreurs sont rapportées en une seule fois. Un `.env.example` documente chaque variable ; le chargement utilise le support natif de Node (`--env-file`), sans dépendance `dotenv`.
 - **Raison** : un déploiement mal configuré échoue immédiatement, avec un message lisible, au lieu de planter plus tard.
+
+## D-017 — Paquet `domain` sans dépendance au runtime
+
+- **Contexte** : les mêmes règles doivent tourner dans l'API (Node), dans le navigateur (vérification du tirage et de la chaîne d'audit) et dans l'app mobile (React Native, où `crypto.subtle` n'existe pas).
+- **Options** : `node:crypto` (Node uniquement) ; Web Crypto (asynchrone et absent de React Native) ; `@noble/hashes`.
+- **Décision** : une seule dépendance, `@noble/hashes` (SHA-256 et HMAC en JavaScript pur, audité et synchrone). Le paquet compile sans les types Node. Les tests comparent ses résultats à `node:crypto` et à une seconde implémentation indépendante de l'algorithme de tirage.
+- **Raison** : un tirage ou un journal vérifié sur un téléphone doit donner exactement le même résultat que sur le serveur.
+
+## D-018 — Tests de propriétés pour les invariants métier
+
+- **Décision** : en plus des tests par l'exemple, `fast-check` vérifie les invariants sur des centaines d'entrées aléatoires :
+  - le tirage renvoie toujours une permutation des participants ;
+  - chaque membre est bénéficiaire exactement une fois ;
+  - chaque tour encaisse exactement sa cagnotte ;
+  - le calendrier est strictement croissant.
+
+  L'uniformité du tirage est contrôlée statistiquement sur 6 000 graines déterministes. Un résultat de tirage figé (instantané) empêche de modifier l'algorithme par mégarde, ce qui rendrait invérifiables les tirages passés.
+
+- **Raison** : ce sont ces invariants qui, s'ils étaient violés, feraient perdre de l'argent ou la confiance des membres.
+
+## D-019 — Port local de PostgreSQL : 5436
+
+- **Contexte** : sur le poste de développement, les ports 5432 et 5433 sont déjà pris (autre projet Docker et PostgreSQL natif).
+- **Décision** : le Compose de développement expose PostgreSQL sur `127.0.0.1:${POSTGRES_PORT:-5436}`. Le port reste configurable dans `.env`.
+- **Raison** : éviter les conflits sans rien imposer. La liaison à `127.0.0.1` évite d'exposer la base au réseau local.
