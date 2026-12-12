@@ -37,6 +37,7 @@ export async function registerOpenApi(app: FastifyInstance): Promise<void> {
         { name: 'Tontines', description: 'Tontines, members and invitations' },
         { name: 'Payments', description: 'Payment declarations, confirmations and payouts' },
         { name: 'Rounds', description: 'Rounds and contributions' },
+        { name: 'Dashboard', description: 'Aggregated screens, one request each' },
         { name: 'Audit', description: 'Tamper-evident audit log' },
       ],
     },

@@ -14,8 +14,9 @@ import {
 } from '@cauri/domain';
 import type { PrismaClient } from '../../db/prisma.js';
 import { requireActor, withTontineLock, type Tx } from '../../db/transactions.js';
+import { loadTontineFacts, standingOf } from '../rounds/facts.js';
 import { ApiError, notFound } from '../../lib/api-error.js';
-import type { Clock } from '../../lib/clock.js';
+import { today, type Clock } from '../../lib/clock.js';
 import { toCalendarDate } from '../../lib/dates.js';
 import { appendAuditEvent, type AuditEntry } from '../audit/audit-writer.js';
 import {
@@ -43,12 +44,25 @@ export class MembershipService {
   constructor(private readonly deps: { prisma: PrismaClient; clock: Clock }) {}
 
   async listMembers(userId: string, tontineId: string): Promise<MemberList> {
-    await requireActor(this.deps.prisma, tontineId, userId);
-    const rows = await this.deps.prisma.membership.findMany({
-      where: { tontineId, status: 'ACTIVE' },
-      include: memberInclude,
-    });
-    return { items: sortMembers(rows).map((row) => toMemberDto(row)) };
+    const { prisma, clock } = this.deps;
+    await requireActor(prisma, tontineId, userId);
+    const [rows, tontine, facts] = await Promise.all([
+      prisma.membership.findMany({
+        where: { tontineId, status: 'ACTIVE' },
+        include: memberInclude,
+      }),
+      prisma.tontine.findUniqueOrThrow({
+        where: { id: tontineId },
+        select: { gracePeriodDays: true },
+      }),
+      loadTontineFacts(prisma, tontineId),
+    ]);
+    const day = today(clock);
+    return {
+      items: sortMembers(rows).map((row) =>
+        toMemberDto(row, standingOf(row.id, facts, tontine.gracePeriodDays, day)),
+      ),
+    };
   }
 
   async removeMember(meta: RequestMeta, tontineId: string, membershipId: string): Promise<void> {

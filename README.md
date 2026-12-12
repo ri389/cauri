@@ -13,11 +13,14 @@ cp .env.example .env
 docker compose up -d      # PostgreSQL 18 sur localhost:5436
 pnpm install
 pnpm --filter @cauri/api db:migrate   # applique les migrations
+pnpm --filter @cauri/api db:seed      # données de démonstration
 pnpm --filter @cauri/api dev          # API sur http://localhost:4580
 pnpm check                # format, lint, types, tests
 ```
 
 Documentation de l'API : http://localhost:4580/docs (spécification OpenAPI : `/api/v1/openapi.json`).
+
+Comptes de démonstration : `+2290197000001` (Akossiwa, organisatrice) à `+2290197000007`, mot de passe `demo-cauri-2026`. Le seed crée une tontine en cours (un retard, des déclarations à valider), une tontine terminée et une tontine en préparation. Tout l'historique passe par les services de l'application : les journaux d'audit et le tirage au sort se vérifient comme des vrais.
 
 ## Structure
 

@@ -223,3 +223,11 @@ Les entrées ne sont jamais réécrites : si une décision change, une nouvelle 
   - Les clés expirent après 24 heures ; `purgeExpiredIdempotencyRecords` supprime les enregistrements expirés.
 - **Ce qui n'en a pas besoin** : confirmer et rejeter une déclaration sont naturellement idempotents, car une déclaration déjà traitée renvoie `409 DECLARATION_ALREADY_REVIEWED`.
 - **Dernier filet** : un index unique partiel garantit qu'une contribution n'a jamais plus d'une déclaration active, même en cas de bug dans le code.
+
+## D-027 — Côté lecture : tableaux de bord calculés à la demande
+
+- **Décision** : les tableaux de bord, l'avancement des tours et la situation des membres sont calculés à chaque requête à partir des tours et des contributions, par les fonctions pures de `@cauri/domain` (`summarizeRound`, `computeOverview`, `computeMemberStanding`). Rien n'est dénormalisé.
+- **Raison** : le statut « en retard » dépend de la date du jour, il ne peut pas être stocké. Une tontine compte au plus 100 × 100 contributions, une lecture reste donc rapide. Sans compteurs à maintenir, ils ne peuvent pas se désynchroniser.
+- **Écrans agrégés** : `GET /tontines/:id/dashboard` et `GET /me/dashboard` renvoient en une seule requête tout ce dont un écran a besoin. Sur un réseau mobile lent, c'est le nombre d'allers-retours qui coûte, pas la taille des réponses.
+- **Transparence** : chaque membre voit les contributions de tous les autres et peut lire et vérifier le journal d'audit (`GET /tontines/:id/audit/verification`). C'est cette transparence qui rend une tontine digne de confiance.
+- **Seed de démonstration** : il passe par les services, avec une horloge déplacée dans le passé, plutôt que par des insertions directes. L'historique de démo respecte ainsi toutes les règles et produit des chaînes d'audit valides.

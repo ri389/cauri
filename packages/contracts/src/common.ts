@@ -56,11 +56,11 @@ export const displayTextSchema = (min: number, max: number) =>
     .transform((value) => value.trim().replace(/\s+/g, ' '))
     .pipe(z.string().min(min).max(max));
 
-/** Optional free text where an empty string means "not provided". */
+/** Optional free text: absent, null and blank all mean "not provided". */
 export const optionalTextSchema = (max: number) =>
   z
     .string()
-    .optional()
+    .nullish()
     .transform((value) => {
       const trimmed = value?.trim();
       return trimmed === undefined || trimmed === '' ? null : trimmed;

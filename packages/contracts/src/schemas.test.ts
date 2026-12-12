@@ -99,6 +99,7 @@ describe('payment schemas', () => {
 
   it('bounds the reference length', () => {
     expect(optionalTextSchema(5).safeParse('123456').success).toBe(false);
+    expect(optionalTextSchema(5).parse(null)).toBeNull();
   });
 
   it('requires a meaningful rejection reason', () => {
