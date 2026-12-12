@@ -1,0 +1,74 @@
+import { randomUUID } from 'node:crypto';
+import helmet from '@fastify/helmet';
+import rateLimit from '@fastify/rate-limit';
+import Fastify, { type FastifyServerOptions } from 'fastify';
+import {
+  serializerCompiler,
+  validatorCompiler,
+  type ZodTypeProvider,
+} from 'fastify-type-provider-zod';
+import type { Env } from './config/env.js';
+import type { PrismaClient } from './db/prisma.js';
+import { registerErrorHandling } from './http/error-handler.js';
+import { registerOpenApi } from './http/openapi.js';
+import { systemClock, type Clock } from './lib/clock.js';
+import { healthRoutes } from './routes/health.js';
+
+/** Dependencies shared by every route plugin (explicit, easy to fake in tests). */
+export interface AppContext {
+  env: Env;
+  prisma: PrismaClient;
+  clock: Clock;
+}
+
+export const API_PREFIX = '/api/v1';
+const REQUEST_ID_HEADER = 'x-request-id';
+const MAX_BODY_BYTES = 64 * 1024;
+
+function loggerOptions(env: Env): FastifyServerOptions['logger'] {
+  return {
+    level: env.LOG_LEVEL,
+    redact: ['req.headers.authorization', 'req.headers.cookie', 'req.headers["idempotency-key"]'],
+    ...(env.NODE_ENV === 'development'
+      ? { transport: { target: 'pino-pretty', options: { translateTime: 'SYS:HH:MM:ss' } } }
+      : {}),
+  };
+}
+
+/**
+ * Builds the HTTP application without starting it. Route plugins receive their
+ * dependencies through {@link AppContext}, so tests can inject a test database
+ * and a fixed clock.
+ */
+export async function buildApp(deps: Omit<AppContext, 'clock'> & { clock?: Clock }) {
+  const context: AppContext = { ...deps, clock: deps.clock ?? systemClock };
+  const { env } = context;
+
+  const app = Fastify({
+    logger: loggerOptions(env),
+    bodyLimit: MAX_BODY_BYTES,
+    trustProxy: env.TRUST_PROXY,
+    requestIdHeader: REQUEST_ID_HEADER,
+    genReqId: () => randomUUID(),
+  }).withTypeProvider<ZodTypeProvider>();
+
+  app.setValidatorCompiler(validatorCompiler);
+  app.setSerializerCompiler(serializerCompiler);
+  registerErrorHandling(app);
+
+  app.addHook('onSend', async (request, reply) => {
+    reply.header(REQUEST_ID_HEADER, request.id);
+  });
+
+  // The API serves JSON only; the docs page needs inline scripts, hence no CSP.
+  await app.register(helmet, { contentSecurityPolicy: false });
+  // Opt-in per route (authentication endpoints).
+  await app.register(rateLimit, { global: false });
+  await registerOpenApi(app);
+
+  await app.register(healthRoutes, context);
+
+  return app;
+}
+
+export type App = Awaited<ReturnType<typeof buildApp>>;

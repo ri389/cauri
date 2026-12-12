@@ -157,3 +157,29 @@ Les entrées ne sont jamais réécrites : si une décision change, une nouvelle 
 - **Contexte** : sur le poste de développement, les ports 5432 et 5433 sont déjà pris (autre projet Docker et PostgreSQL natif).
 - **Décision** : le Compose de développement expose PostgreSQL sur `127.0.0.1:${POSTGRES_PORT:-5436}`. Le port reste configurable dans `.env`.
 - **Raison** : éviter les conflits sans rien imposer. La liaison à `127.0.0.1` évite d'exposer la base au réseau local.
+
+## D-020 — Prisma 7 avec adaptateur `pg`, et deux rôles PostgreSQL
+
+- **Contexte** : Prisma 8 n'existe qu'en version candidate (RC). Le journal d'audit doit rester inviolable même si le code de l'API contenait un bug.
+- **Décision** : Prisma 7.10 (dernière version stable), avec le générateur `prisma-client` en ESM et l'adaptateur `@prisma/adapter-pg`. Deux rôles PostgreSQL :
+  - `cauri` est propriétaire du schéma et exécute les migrations (`DATABASE_MIGRATION_URL`) ;
+  - `cauri_app` est le rôle restreint de l'API (`DATABASE_URL`). Il lit et écrit les tables métier, mais ne peut pas modifier le schéma, et n'a ni `UPDATE`, ni `DELETE`, ni `TRUNCATE` sur `audit_events`.
+
+  Tout ce que Prisma ne sait pas exprimer est écrit en SQL dans la migration initiale :
+  - les privilèges du rôle applicatif ;
+  - les contraintes `CHECK` sur les montants et sur la cohérence des statuts ;
+  - l'index unique partiel « une déclaration active par cotisation » ;
+  - les triggers qui rendent l'audit immuable.
+
+- **Raison** : le principe du moindre privilège. Même en cas d'injection SQL ou d'erreur de code, l'API ne peut ni réécrire l'historique ni désactiver ses protections. Les tests d'intégration le vérifient avec les deux rôles.
+
+## D-021 — Tests d'intégration sur une vraie base, recréée à chaque exécution
+
+- **Options** : simuler Prisma ; utiliser SQLite ; tester sur un vrai PostgreSQL.
+- **Décision** : un vrai PostgreSQL 18 (la base `cauri_test`). Au début de chaque exécution, le schéma est supprimé puis reconstruit par `prisma migrate deploy`, comme lors d'un déploiement. Les fichiers de test s'exécutent l'un après l'autre et créent chacun leurs propres données : rien n'est jamais vidé, ce qui serait de toute façon impossible pour le journal d'audit. La CI utilise un service PostgreSQL et le même script de création des rôles que Docker Compose.
+- **Raison** : les garanties les plus importantes (contraintes, triggers, privilèges, concurrence) n'existent que dans PostgreSQL. Une base simulée les rendrait invisibles.
+
+## D-022 — Ports de développement
+
+- **Contexte** : sur le poste de développement, les ports 3000, 3001, 4000 et 4100 sont occupés par d'autres projets.
+- **Décision** : l'API écoute sur le port **4580** par défaut, et le site web utilisera le **3580**. Les deux restent configurables.

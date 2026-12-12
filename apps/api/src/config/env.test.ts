@@ -10,14 +10,20 @@ describe('parseEnv', () => {
     expect(parseEnv(validEnv)).toEqual({
       NODE_ENV: 'development',
       API_HOST: '0.0.0.0',
-      API_PORT: 3001,
+      API_PORT: 4580,
       LOG_LEVEL: 'info',
+      TRUST_PROXY: false,
       DATABASE_URL: validEnv.DATABASE_URL,
     });
   });
 
   it('coerces the port to a number', () => {
     expect(parseEnv({ ...validEnv, API_PORT: '8080' }).API_PORT).toBe(8080);
+  });
+
+  it('parses TRUST_PROXY as a boolean', () => {
+    expect(parseEnv({ ...validEnv, TRUST_PROXY: 'true' }).TRUST_PROXY).toBe(true);
+    expect(() => parseEnv({ ...validEnv, TRUST_PROXY: 'yes' })).toThrow(/TRUST_PROXY/);
   });
 
   it('treats empty strings as missing values', () => {

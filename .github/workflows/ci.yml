@@ -13,6 +13,22 @@ jobs:
   quality:
     name: Lint, typecheck, test
     runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:18.7-alpine
+        env:
+          POSTGRES_USER: cauri
+          POSTGRES_PASSWORD: cauri
+          POSTGRES_DB: cauri
+        ports:
+          - 5436:5432
+        options: >-
+          --health-cmd "pg_isready -U cauri -d cauri"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      PRISMA_HIDE_UPDATE_MESSAGE: '1'
     steps:
       - uses: actions/checkout@v7
 
@@ -24,6 +40,16 @@ jobs:
           cache: pnpm
 
       - run: pnpm install --frozen-lockfile
+
+      - name: Create database roles (same script as docker compose)
+        run: sh docker/postgres/init/01-init.sh
+        env:
+          PGHOST: localhost
+          PGPORT: '5436'
+          PGPASSWORD: cauri
+          POSTGRES_USER: cauri
+          POSTGRES_DB: cauri
+          APP_DB_PASSWORD: cauri_app
 
       - name: Format
         run: pnpm format:check

@@ -12,9 +12,16 @@ const optional = <T extends z.ZodType>(schema: T) => z.preprocess(emptyToUndefin
 export const envSchema = z.object({
   NODE_ENV: optional(z.enum(['development', 'test', 'production']).default('development')),
   API_HOST: optional(z.string().default('0.0.0.0')),
-  API_PORT: optional(z.coerce.number().int().min(1).max(65535).default(3001)),
+  API_PORT: optional(z.coerce.number().int().min(1).max(65535).default(4580)),
   LOG_LEVEL: optional(
     z.enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent']).default('info'),
+  ),
+  /** Set to true behind a reverse proxy (Caddy) so client IPs are read from X-Forwarded-For. */
+  TRUST_PROXY: optional(
+    z
+      .enum(['true', 'false'])
+      .default('false')
+      .transform((value) => value === 'true'),
   ),
   DATABASE_URL: optional(
     z.url({ protocol: /^postgres(ql)?$/, error: 'must be a postgresql:// connection URL' }),
