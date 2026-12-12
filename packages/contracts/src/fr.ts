@@ -121,9 +121,9 @@ const WEEKDAYS_FR = [
 /** `2027-01-05` → `5 janvier 2027`, or `mardi 5 janvier 2027` with the weekday. */
 export function formatDateFr(date: CalendarDate, options: { weekday?: boolean } = {}): string {
   const [year, month, day] = date.split('-').map(Number) as [number, number, number];
-  const base = `${day === 1 ? '1er' : String(day)} ${MONTHS_FR[month - 1] ?? ''} ${year}`;
+  const base = `${day === 1 ? '1er' : String(day)} ${MONTHS_FR[month - 1] as string} ${year}`;
   if (!options.weekday) return base;
-  const weekday = WEEKDAYS_FR[new Date(Date.UTC(year, month - 1, day)).getUTCDay()] ?? '';
+  const weekday = WEEKDAYS_FR[new Date(Date.UTC(year, month - 1, day)).getUTCDay()] as string;
   return `${weekday} ${base}`;
 }
 
@@ -154,7 +154,7 @@ const SHORT_MONTHS_FR = [
 /** `2027-01-07` → `7 janv. 2027`, for lists and cards. */
 export function formatDateShortFr(date: CalendarDate): string {
   const [year, month, day] = date.split('-').map(Number) as [number, number, number];
-  return `${String(day)} ${SHORT_MONTHS_FR[month - 1] ?? ''} ${year}`;
+  return `${String(day)} ${SHORT_MONTHS_FR[month - 1] as string} ${year}`;
 }
 
 /** Benin (Africa/Porto-Novo) is UTC+1 all year round, without daylight saving time. */
