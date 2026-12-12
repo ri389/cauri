@@ -1,0 +1,25 @@
+# Development stack. Usage: cp .env.example .env && docker compose up -d
+name: cauri
+
+services:
+  postgres:
+    image: postgres:18.7-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-cauri}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-cauri}
+      POSTGRES_DB: ${POSTGRES_DB:-cauri}
+    ports:
+      - '${POSTGRES_PORT:-5432}:5432'
+    volumes:
+      # PostgreSQL 18+ stores data in a version-specific subdirectory of /var/lib/postgresql.
+      - postgres-data:/var/lib/postgresql
+      - ./docker/postgres/init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}']
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+volumes:
+  postgres-data:

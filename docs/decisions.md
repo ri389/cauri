@@ -1,0 +1,134 @@
+# Journal des décisions techniques
+
+Chaque entrée suit le même format : **contexte**, **options étudiées**, **décision** et **raison**.
+Les entrées ne sont jamais réécrites : si une décision change, une nouvelle entrée la remplace et le signale.
+
+---
+
+## D-001 — Monorepo pnpm + Turborepo
+
+- **Contexte** : la phase 1 livre une API et un site web ; la phase 2 ajoutera une app mobile (Expo) qui doit réutiliser les règles métier et les schémas de validation.
+- **Options** : dépôts séparés ; monorepo npm/yarn workspaces ; monorepo pnpm + Turborepo ; Nx.
+- **Décision** : monorepo pnpm + Turborepo, organisé en `apps/` (api, web, puis mobile) et `packages/` (domain, contracts, api-client, config).
+- **Raison** : partage du code sans publication de paquets, un seul lockfile, cache de tâches de Turborepo (CI plus rapide). pnpm est strict sur les dépendances, ce qui évite les imports « fantômes ». Nx est plus puissant, mais trop lourd pour la taille du projet.
+
+## D-002 — API dans un service séparé (Fastify) plutôt que dans Next.js
+
+- **Contexte** : l'API doit servir le site web maintenant et l'app mobile ensuite. Aucune logique métier ne doit vivre uniquement dans le site.
+- **Options** :
+  - _Route handlers Next.js_ : un seul déploiement, mais l'API dépend du cycle de vie du site, les tâches de fond (rappels, notifications push) y trouvent mal leur place, et la génération d'OpenAPI n'a pas d'outil standard.
+  - _Fastify_ : écosystème Node mûr, `app.inject()` pour les tests d'intégration sans réseau, logs pino natifs, OpenAPI généré depuis Zod (`fastify-type-provider-zod` + `@fastify/swagger`).
+  - _Hono_ : élégant, `@hono/zod-openapi` excellent, mais pensé pour l'edge et moins outillé sous Node.
+- **Décision** : service séparé avec Fastify.
+- **Raison** : contrat d'API stable, versionné et déployé indépendamment du site ; place naturelle pour les tâches de fond de la phase 2. Le site devient un client comme les autres, ce que l'app mobile confirmera. Le coût (un deuxième conteneur) est absorbé par Docker Compose.
+
+## D-003 — Authentification maison : jetons courts + rafraîchissement rotatif, site en BFF
+
+- **Contexte** : la même API doit authentifier un navigateur et une app mobile. Un code SMS sera ajouté plus tard.
+- **Options** : Auth.js (centré sur le web, peu adapté au mobile) ; Better Auth (plugins téléphone, OTP et Expo, mais modèle de session imposé et schéma couplé) ; implémentation maison avec `jose` et argon2.
+- **Décision** : implémentation maison.
+  - Le **jeton d'accès** est un JWT HS256 valable 15 minutes.
+  - Le **jeton de rafraîchissement** est opaque et stocké haché (SHA-256). Il tourne à chaque usage, avec détection de réutilisation : la session entière est révoquée, sauf dans une fenêtre de tolérance de 10 secondes pour les requêtes parallèles.
+  - La **durée de vie** est de 30 jours sur le web et de 90 jours sur le mobile (prévu pour le hors ligne de la phase 2).
+  - L'**API** n'accepte que `Authorization: Bearer`, sans cookie, donc sans surface CSRF.
+  - Le **site Next.js joue le rôle de BFF** : il garde les jetons dans des cookies `httpOnly` et appelle l'API côté serveur.
+  - Les **mots de passe** sont hachés en argon2id, et les tentatives sont limitées par IP et par numéro de téléphone.
+- **Raison** : un seul mécanisme côté API pour les deux clients. Le JavaScript du navigateur ne voit jamais de jeton, ce qui protège du vol par XSS. Le rendu serveur, très léger, convient aux téléphones modestes et aux connexions lentes. Le code reste court (~300 lignes) et entièrement maîtrisé. L'OTP SMS est prévu dès maintenant : `phoneVerifiedAt`, un `passwordHash` qui peut rester vide, et un port `SmsSender`.
+
+## D-004 — L'argent en entiers (FCFA)
+
+- **Contexte** : le FCFA n'a pas de centimes ; les nombres à virgule flottante produisent des erreurs d'arrondi.
+- **Décision** : tous les montants sont des `Int` (int4) en FCFA. Des bornes sont validées par Zod et par des contraintes SQL `CHECK` : au plus 5 000 000 FCFA par cotisation et au plus 100 membres. Toutes les opérations liées s'exécutent dans une transaction.
+- **Raison** : avec ces bornes, une cagnotte maximale (500 000 000 FCFA) reste sous 2³¹. On évite ainsi `BigInt`, dont la sérialisation JSON est pénible pour les clients web et mobile.
+
+## D-005 — États dépendant du temps calculés, jamais stockés
+
+- **Contexte** : une cotisation est « en retard » selon la date du jour.
+- **Décision** : seuls les faits sont stockés : `PENDING`, `DECLARED` et `CONFIRMED`, plus l'historique des déclarations. L'état `LATE` est calculé par le paquet `domain` à partir d'une horloge injectée. Les échéances sont des `DATE` interprétées dans le fuseau `Africa/Porto-Novo`.
+- **Raison** : pas de tâche planifiée pour mettre à jour des statuts, pas d'incohérence possible, et des tests déterministes.
+
+## D-006 — Tirage au sort vérifiable par engagement puis révélation (commit-reveal)
+
+- **Contexte** : l'ordre de passage tiré au sort doit être vérifiable par tous les membres.
+- **Options** : graine enregistrée après coup (l'organisateur ou le serveur pourrait relancer le tirage) ; engagement puis révélation ; engagement mélangé à une balise publique d'aléa (drand).
+- **Décision** : engagement puis révélation en v1, en trois temps.
+  1. Quand la liste des membres est validée, le serveur publie `SHA-256(graine)` ainsi que l'empreinte de la liste canonique des participants.
+  2. Au démarrage, la graine est révélée et l'ordre est calculé par un mélange de Fisher-Yates. Chaque tirage d'index utilise `HMAC-SHA256(graine, "cauri-draw-v1" ‖ i)`, avec rejet pour éviter le biais du modulo.
+  3. Chaque membre peut tout recalculer dans son navigateur.
+
+  Le champ `algorithm` est versionné.
+
+- **Raison** : l'organisateur ne peut ni choisir le résultat ni relancer le tirage (un seul tirage par tontine, garanti par la base, et chaque étape est journalisée). La liste ne peut pas changer après l'engagement. Limite assumée : l'opérateur de la plateforme connaît la graine avant sa révélation. drand pourra être ajouté dans un `cauri-draw-v2` sans casser l'existant.
+
+## D-007 — Journal d'audit en ajout seul avec chaîne de hachage
+
+- **Contexte** : l'historique doit être impossible à modifier, et consultable par chaque membre.
+- **Décision** : quatre niveaux de protection.
+  1. L'application ne contient aucun code de mise à jour ni de suppression.
+  2. Un trigger PostgreSQL refuse `UPDATE`, `DELETE` et `TRUNCATE`.
+  3. Le rôle SQL de l'API n'a que les droits `INSERT` et `SELECT` sur la table.
+  4. Une chaîne de hachage par tontine : `hash = SHA-256(prevHash ‖ JSON canonique)`. Un endpoint vérifie l'intégrité de la chaîne.
+
+  L'événement est écrit dans la même transaction que l'action.
+
+- **Raison** : les trois premiers niveaux empêchent la modification ; la chaîne de hachage rend détectable toute altération, même faite par un administrateur de la base.
+
+## D-008 — Idempotence des écritures de paiement
+
+- **Contexte** : réseau instable, double clic, nouvel essai de l'app mobile : un paiement ne doit jamais être compté deux fois.
+- **Décision** :
+  - L'en-tête `Idempotency-Key` est obligatoire sur toute écriture de paiement. L'enregistrement `(utilisateur, clé)` est inséré en premier, dans la transaction métier.
+  - Si un doublon concurrent arrive, PostgreSQL le bloque sur la contrainte unique ; il reçoit ensuite la réponse enregistrée.
+  - Si la même clé arrive avec un corps différent, l'API répond `422 IDEMPOTENCY_KEY_REUSED`.
+  - Les clés sont conservées 7 jours.
+  - Défense en profondeur : un index unique partiel interdit deux déclarations actives pour une même cotisation, et `Payout.roundId` est unique.
+- **Raison** : la garantie repose sur la base de données, pas sur un verrou applicatif.
+
+## D-009 — Format d'erreur unique inspiré de la RFC 9457
+
+- **Décision** : toutes les erreurs suivent la forme `{ type, status, code, title, detail, requestId, errors? }`. Le champ `code` (par exemple `CONTRIBUTION_ALREADY_CONFIRMED`) est le contrat, exporté par `packages/contracts` avec les messages en français. Un non-membre reçoit `404` plutôt que `403`.
+- **Raison** : le web et le mobile traduisent les mêmes codes, et l'existence d'une tontine n'est pas révélée aux non-membres.
+
+## D-010 — Identifiants UUID v7
+
+- **Décision** : clés primaires UUID v7. Exception : le journal d'audit utilise un `BIGINT` auto-incrémenté pour l'ordre global.
+- **Raison** : identifiants non devinables (contrairement aux entiers séquentiels exposés dans les URL) et triables dans le temps, ce qui donne de bons index B-tree et une pagination par curseur naturelle.
+
+## D-011 — Règles métier tranchées pour la v1
+
+- Le bénéficiaire cotise aussi pendant son propre tour : la cagnotte vaut N × le montant.
+- L'organisateur est toujours un membre participant.
+- Le versement au bénéficiaire n'est possible que lorsque toutes les cotisations du tour sont confirmées.
+- L'organisateur peut enregistrer directement des espèces reçues en main (déclaration et confirmation en une étape, journalisées).
+- Une cotisation passe « en retard » au lendemain de l'échéance si elle n'a pas été déclarée. Le délai de grâce est configurable par tontine (0 par défaut).
+- Pas de paiement partiel.
+- Bornes : de 2 à 100 membres, de 500 à 5 000 000 FCFA par cotisation.
+- Après le démarrage, seul le nom de la tontine reste modifiable.
+
+## D-012 — TypeScript 6.0 plutôt que 7.0
+
+- **Contexte** : TypeScript 7 (le compilateur réécrit en Go) est disponible, mais `typescript-eslint` 8.75 n'accepte que TypeScript `<6.1`.
+- **Décision** : TypeScript 6.0.3 en mode strict, avec `noUncheckedIndexedAccess`.
+- **Raison** : le lint typé (`strictTypeChecked`) apporte plus que la vitesse de compilation sur un projet de cette taille. On passera à TypeScript 7 quand l'outillage le supportera.
+
+## D-013 — PostgreSQL 18 et Node.js 22 LTS
+
+- **Décision** : `postgres:18-alpine` et Node.js 22 (LTS). Une base `cauri_test` séparée est créée au premier démarrage pour les tests d'intégration.
+- **Raison** : ce sont des versions stables et maintenues ; isoler la base de test évite de toucher aux données de développement.
+
+## D-014 — Hébergement : VPS + Docker Compose + Caddy
+
+- **Options** : VPS avec Docker Compose ; plateforme gérée (Railway, Fly.io).
+- **Décision** : un VPS avec Docker Compose de production et Caddy (HTTPS automatique). Les migrations tournent dans un job dédié avant le démarrage de l'API.
+- **Raison** : cohérent avec la stack Docker exigée, coût prévisible, aucune dépendance à un fournisseur, et une compétence de déploiement à montrer dans le portfolio.
+
+## D-015 — Interface : Tailwind et composants faits main
+
+- **Options** : Tailwind avec shadcn/ui (Radix) ; Tailwind avec des composants faits main.
+- **Décision** : Tailwind avec un petit jeu de composants faits main. Les formulaires utilisent les Server Actions, et fonctionnent donc même sans JavaScript.
+- **Raison** : le JavaScript envoyé au navigateur reste minimal, ce qui convient aux téléphones d'entrée de gamme et aux connexions lentes.
+
+## D-016 — Variables d'environnement validées au démarrage
+
+- **Décision** : un schéma Zod par application. Les chaînes vides sont traitées comme absentes, et toutes les erreurs sont rapportées en une seule fois. Un `.env.example` documente chaque variable ; le chargement utilise le support natif de Node (`--env-file`), sans dépendance `dotenv`.
+- **Raison** : un déploiement mal configuré échoue immédiatement, avec un message lisible, au lieu de planter plus tard.

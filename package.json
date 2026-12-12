@@ -1,0 +1,24 @@
+{
+  "name": "cauri",
+  "private": true,
+  "description": "Transparent management of tontines (rotating savings groups).",
+  "packageManager": "pnpm@9.15.9",
+  "engines": {
+    "node": ">=22.12.0"
+  },
+  "scripts": {
+    "build": "turbo run build",
+    "dev": "turbo run dev",
+    "lint": "turbo run lint",
+    "typecheck": "turbo run typecheck",
+    "test": "turbo run test",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "check": "pnpm format:check && turbo run lint typecheck test"
+  },
+  "devDependencies": {
+    "prettier": "3.10.2",
+    "turbo": "2.11.14",
+    "typescript": "6.0.3"
+  }
+}
