@@ -10,7 +10,7 @@ services:
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-cauri}
       POSTGRES_DB: ${POSTGRES_DB:-cauri}
     ports:
-      - '${POSTGRES_PORT:-5432}:5432'
+      - '127.0.0.1:${POSTGRES_PORT:-5436}:5432'
     volumes:
       # PostgreSQL 18+ stores data in a version-specific subdirectory of /var/lib/postgresql.
       - postgres-data:/var/lib/postgresql

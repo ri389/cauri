@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { InvalidEnvironmentError, parseEnv } from './env.js';
 
 const validEnv = {
-  DATABASE_URL: 'postgresql://cauri:cauri@localhost:5432/cauri',
+  DATABASE_URL: 'postgresql://cauri:cauri@localhost:5436/cauri',
 };
 
 describe('parseEnv', () => {
