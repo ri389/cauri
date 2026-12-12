@@ -158,3 +158,49 @@ export async function tontineWithMembers(
 }
 
 export const idempotencyKey = () => ({ 'idempotency-key': randomUUID() });
+
+export interface ActiveRound {
+  id: string;
+  number: number;
+  beneficiaryId: string;
+  /** Contribution id, by user id. */
+  contributionOf: Map<string, string>;
+}
+
+/**
+ * A started tontine (random draw). Every participant is returned in `everyone`
+ * (organizer first), with their membership id; rounds come from the database.
+ */
+export async function activeTontine(
+  ctx: TestContext,
+  memberCount: number,
+  overrides: Partial<CreateTontineBody> = {},
+) {
+  const setup = await tontineWithMembers(ctx, memberCount, {
+    payoutOrderMode: 'RANDOM_DRAW',
+    ...overrides,
+  });
+  const { organizer, tontine } = setup;
+  expectStatus(await organizer.api.post(`/tontines/${tontine.id}/lock-members`), 200);
+  expectStatus(await organizer.api.post(`/tontines/${tontine.id}/start`), 200);
+
+  const rows = await ctx.prisma.round.findMany({
+    where: { tontineId: tontine.id },
+    orderBy: { number: 'asc' },
+    include: { contributions: { include: { membership: { select: { userId: true } } } } },
+  });
+  const rounds: ActiveRound[] = rows.map((row) => ({
+    id: row.id,
+    number: row.number,
+    beneficiaryId: row.beneficiaryId,
+    contributionOf: new Map(row.contributions.map((c) => [c.membership.userId, c.id])),
+  }));
+  return { ...setup, everyone: [organizer, ...setup.members], rounds };
+}
+
+/** The contribution of `user` in `round`. */
+export function contributionOf(round: ActiveRound, user: TestUser): string {
+  const id = round.contributionOf.get(user.userId);
+  if (id === undefined) throw new Error(`${user.displayName} has no contribution in this round`);
+  return id;
+}

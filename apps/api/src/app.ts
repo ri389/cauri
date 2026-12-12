@@ -17,6 +17,8 @@ import { LoginThrottle } from './modules/auth/login-throttle.js';
 import { argon2Hasher } from './modules/auth/passwords.js';
 import { authRoutes } from './modules/auth/routes.js';
 import { AccessTokens } from './modules/auth/tokens.js';
+import { PaymentService } from './modules/payments/payment-service.js';
+import { paymentRoutes } from './modules/payments/routes.js';
 import { MembershipService } from './modules/tontines/membership-service.js';
 import { tontineRoutes } from './modules/tontines/routes.js';
 import { TontineService } from './modules/tontines/tontine-service.js';
@@ -30,6 +32,7 @@ export interface AppContext {
   auth: AuthService;
   tontines: TontineService;
   memberships: MembershipService;
+  payments: PaymentService;
 }
 
 export interface AppDependencies {
@@ -74,6 +77,7 @@ export async function buildApp(deps: AppDependencies) {
     auth,
     tontines: new TontineService({ prisma, clock }),
     memberships: new MembershipService({ prisma, clock }),
+    payments: new PaymentService({ prisma, clock }),
   };
 
   const app = Fastify({
@@ -102,6 +106,7 @@ export async function buildApp(deps: AppDependencies) {
   await app.register(healthRoutes, context);
   await app.register(authRoutes, { ...context, prefix: API_PREFIX });
   await app.register(tontineRoutes, { ...context, prefix: API_PREFIX });
+  await app.register(paymentRoutes, { ...context, prefix: API_PREFIX });
 
   return app;
 }

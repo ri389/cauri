@@ -211,3 +211,15 @@ Les entrées ne sont jamais réécrites : si une décision change, une nouvelle 
 - **Visibilité** : un non-membre reçoit `404` et non `403`, pour ne pas confirmer l'existence d'une tontine. Un membre qui tente une action d'organisateur reçoit `403`.
 - **Tirage au sort** : l'engagement (hash de la graine) est publié au verrouillage de la liste ; la graine reste secrète en base jusqu'au démarrage, où elle est révélée et l'ordre calculé. Si la liste est rouverte, l'engagement non révélé est supprimé, et sa valeur est inscrite dans le journal d'audit (`MEMBERS_UNLOCKED`). Un organisateur ne peut donc pas relancer le tirage en cachette : chaque tentative reste visible de tous les membres.
 - **Modification des paramètres** : seuls les champs réellement modifiés sont journalisés (avant/après). Une modification sans changement ne crée pas d'événement. Après le démarrage, montant, fréquence, date de début et mode d'ordre sont figés (`FIELD_LOCKED`) ; le nom reste modifiable.
+
+## D-026 — Idempotence des écritures de paiement
+
+- **Contexte** : sur un réseau mobile instable, un client renvoie souvent une requête dont il n'a pas reçu la réponse. Une déclaration ou un versement ne doit jamais être enregistré deux fois.
+- **Décision** : les trois écritures qui créent un mouvement d'argent (déclarer un paiement, enregistrer un paiement en espèces, enregistrer un versement) exigent un en-tête `Idempotency-Key`. Sans clé, l'API répond `400 IDEMPOTENCY_KEY_REQUIRED`.
+  - La clé est propre à chaque utilisateur. La réponse est enregistrée **dans la même transaction** que l'écriture métier, après le verrou de la tontine : soit les deux sont validées, soit aucune. Une relance concurrente attend le verrou, puis trouve la réponse enregistrée.
+  - Même clé et même requête : la réponse d'origine est renvoyée telle quelle, avec l'en-tête `Idempotent-Replayed: true`. Même clé pour une autre requête : `422 IDEMPOTENCY_KEY_REUSED`.
+  - Les erreurs ne sont pas enregistrées : une requête refusée n'a rien écrit et peut être relancée avec la même clé une fois le problème réglé.
+  - Le rejeu passe avant les contrôles d'état : relancer le dernier versement renvoie la réponse d'origine même si la tontine est déjà terminée.
+  - Les clés expirent après 24 heures ; `purgeExpiredIdempotencyRecords` supprime les enregistrements expirés.
+- **Ce qui n'en a pas besoin** : confirmer et rejeter une déclaration sont naturellement idempotents, car une déclaration déjà traitée renvoie `409 DECLARATION_ALREADY_REVIEWED`.
+- **Dernier filet** : un index unique partiel garantit qu'une contribution n'a jamais plus d'une déclaration active, même en cas de bug dans le code.
