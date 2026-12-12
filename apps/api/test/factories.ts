@@ -1,0 +1,160 @@
+import { randomUUID } from 'node:crypto';
+import {
+  authResponseSchema,
+  invitationSchema,
+  tontineSchema,
+  type CreateTontineBody,
+  type Tontine,
+} from '@cauri/contracts';
+import type { LightMyRequestResponse } from 'fastify';
+import { expect } from 'vitest';
+import type { z } from 'zod';
+import { uniquePhone, type TestContext } from './helpers.js';
+
+export interface TestUser {
+  userId: string;
+  token: string;
+  phone: string;
+  displayName: string;
+  api: ApiClient;
+}
+
+type Method = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
+
+/** Minimal authenticated client over `app.inject`. */
+export interface ApiClient {
+  request(
+    method: Method,
+    url: string,
+    payload?: object,
+    headers?: Record<string, string>,
+  ): Promise<LightMyRequestResponse>;
+  get(url: string): Promise<LightMyRequestResponse>;
+  post(
+    url: string,
+    payload?: object,
+    headers?: Record<string, string>,
+  ): Promise<LightMyRequestResponse>;
+  put(url: string, payload?: object): Promise<LightMyRequestResponse>;
+  patch(url: string, payload?: object): Promise<LightMyRequestResponse>;
+  delete(url: string): Promise<LightMyRequestResponse>;
+}
+
+export function apiClient(ctx: TestContext, token: string | null): ApiClient {
+  const request: ApiClient['request'] = (method, url, payload, headers = {}) =>
+    ctx.app.inject({
+      method,
+      url: `/api/v1${url}`,
+      headers: { ...(token ? { authorization: `Bearer ${token}` } : {}), ...headers },
+      ...(payload === undefined ? {} : { payload }),
+    });
+  return {
+    request,
+    get: (url) => request('GET', url),
+    post: (url, payload, headers) => request('POST', url, payload, headers),
+    put: (url, payload) => request('PUT', url, payload),
+    patch: (url, payload) => request('PATCH', url, payload),
+    delete: (url) => request('DELETE', url),
+  };
+}
+
+export async function signUp(ctx: TestContext, displayName = 'Membre'): Promise<TestUser> {
+  const phone = uniquePhone();
+  const response = await ctx.app.inject({
+    method: 'POST',
+    url: '/api/v1/auth/register',
+    payload: { phone, password: 'motdepasse-solide', displayName },
+  });
+  expect(response.statusCode).toBe(201);
+  const { user, tokens } = authResponseSchema.parse(response.json());
+  return {
+    userId: user.id,
+    token: tokens.accessToken,
+    phone,
+    displayName,
+    api: apiClient(ctx, tokens.accessToken),
+  };
+}
+
+/** Logs the user in again, e.g. after moving a fixed clock past the access token lifetime. */
+export async function signIn(ctx: TestContext, user: TestUser): Promise<TestUser> {
+  const response = await ctx.app.inject({
+    method: 'POST',
+    url: '/api/v1/auth/login',
+    payload: { phone: user.phone, password: 'motdepasse-solide' },
+  });
+  expect(response.statusCode).toBe(200);
+  const { tokens } = authResponseSchema.parse(response.json());
+  return { ...user, token: tokens.accessToken, api: apiClient(ctx, tokens.accessToken) };
+}
+
+/** Asserts the status code, then returns the JSON body (undefined when empty). */
+export function expectStatus(response: LightMyRequestResponse, status: number): unknown {
+  if (response.statusCode !== status) {
+    throw new Error(`Expected HTTP ${status}, got ${response.statusCode}: ${response.body}`);
+  }
+  return response.body === '' ? undefined : response.json();
+}
+
+/** Asserts the status code, then parses the body with the given contract schema. */
+export function expectBody<S extends z.ZodType>(
+  response: LightMyRequestResponse,
+  status: number,
+  schema: S,
+): z.output<S> {
+  return schema.parse(expectStatus(response, status));
+}
+
+/** Array access that fails loudly instead of returning undefined. */
+export function at<T>(items: readonly T[], index: number): T {
+  const item = items[index];
+  if (item === undefined) throw new Error(`No item at index ${index}`);
+  return item;
+}
+
+export const DEFAULT_TONTINE: CreateTontineBody = {
+  name: 'Tontine du marché',
+  contributionAmount: 10_000,
+  frequency: 'MONTHLY',
+  startDate: '2027-01-05',
+  payoutOrderMode: 'MANUAL',
+};
+
+export async function createTontine(
+  organizer: TestUser,
+  overrides: Partial<CreateTontineBody> = {},
+): Promise<Tontine> {
+  const response = await organizer.api.post('/tontines', { ...DEFAULT_TONTINE, ...overrides });
+  return tontineSchema.parse(expectStatus(response, 201));
+}
+
+export async function invite(organizer: TestUser, tontineId: string): Promise<string> {
+  const response = await organizer.api.post(`/tontines/${tontineId}/invitations`);
+  return invitationSchema.parse(expectStatus(response, 201)).code;
+}
+
+export async function join(member: TestUser, code: string): Promise<Tontine> {
+  return tontineSchema.parse(
+    expectStatus(await member.api.post(`/invitations/${code}/accept`), 200),
+  );
+}
+
+/** An organizer and `memberCount - 1` members who joined through the link. */
+export async function tontineWithMembers(
+  ctx: TestContext,
+  memberCount: number,
+  overrides: Partial<CreateTontineBody> = {},
+) {
+  const organizer = await signUp(ctx, 'Organisatrice');
+  const tontine = await createTontine(organizer, overrides);
+  const code = await invite(organizer, tontine.id);
+  const members: TestUser[] = [];
+  for (let index = 1; index < memberCount; index++) {
+    const member = await signUp(ctx, `Membre ${index}`);
+    await join(member, code);
+    members.push(member);
+  }
+  return { organizer, members, tontine, code };
+}
+
+export const idempotencyKey = () => ({ 'idempotency-key': randomUUID() });

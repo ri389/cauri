@@ -203,3 +203,11 @@ Les entrées ne sont jamais réécrites : si une décision change, une nouvelle 
   Le compteur par numéro est gardé en mémoire, ce qui suffit pour une seule instance de l'API ; il passera dans PostgreSQL ou Redis si l'API est répliquée.
 
 - **Mauvais mot de passe actuel** lors d'un changement de mot de passe : l'API répond `422` et non `401`. Un client qui reçoit `401` déconnecte l'utilisateur, ce qui serait ici une erreur.
+
+## D-025 — Cycle de vie d'une tontine et verrou par tontine
+
+- **Verrou** : toute écriture sur une tontine commence par `SELECT … FOR UPDATE` sur sa ligne, dans une transaction. Les écritures concurrentes sur une même tontine (deux démarrages, plusieurs adhésions simultanées) sont ainsi sérialisées, et la chaîne d'audit reste linéaire (numéros de séquence 1, 2, 3… sans trou ni doublon). Les tontines différentes ne se bloquent pas entre elles.
+- **Lien d'invitation** : un seul lien actif par tontine (code de 22 caractères base62, environ 131 bits). En créer un nouveau désactive l'ancien. Le lien est désactivé automatiquement quand la liste des membres est verrouillée ou que la tontine est annulée. Un code inconnu, révoqué ou expiré renvoie la même erreur `INVITATION_INVALID`, pour ne rien révéler.
+- **Visibilité** : un non-membre reçoit `404` et non `403`, pour ne pas confirmer l'existence d'une tontine. Un membre qui tente une action d'organisateur reçoit `403`.
+- **Tirage au sort** : l'engagement (hash de la graine) est publié au verrouillage de la liste ; la graine reste secrète en base jusqu'au démarrage, où elle est révélée et l'ordre calculé. Si la liste est rouverte, l'engagement non révélé est supprimé, et sa valeur est inscrite dans le journal d'audit (`MEMBERS_UNLOCKED`). Un organisateur ne peut donc pas relancer le tirage en cachette : chaque tentative reste visible de tous les membres.
+- **Modification des paramètres** : seuls les champs réellement modifiés sont journalisés (avant/après). Une modification sans changement ne crée pas d'événement. Après le démarrage, montant, fréquence, date de début et mode d'ordre sont figés (`FIELD_LOCKED`) ; le nom reste modifiable.

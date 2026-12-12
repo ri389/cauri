@@ -17,6 +17,9 @@ import { LoginThrottle } from './modules/auth/login-throttle.js';
 import { argon2Hasher } from './modules/auth/passwords.js';
 import { authRoutes } from './modules/auth/routes.js';
 import { AccessTokens } from './modules/auth/tokens.js';
+import { MembershipService } from './modules/tontines/membership-service.js';
+import { tontineRoutes } from './modules/tontines/routes.js';
+import { TontineService } from './modules/tontines/tontine-service.js';
 import { healthRoutes } from './routes/health.js';
 
 /** Dependencies shared by every route plugin (explicit, easy to fake in tests). */
@@ -25,6 +28,8 @@ export interface AppContext {
   prisma: PrismaClient;
   clock: Clock;
   auth: AuthService;
+  tontines: TontineService;
+  memberships: MembershipService;
 }
 
 export interface AppDependencies {
@@ -62,7 +67,14 @@ export async function buildApp(deps: AppDependencies) {
     hasher: argon2Hasher,
     throttle: new LoginThrottle(clock),
   });
-  const context: AppContext = { env, prisma, clock, auth };
+  const context: AppContext = {
+    env,
+    prisma,
+    clock,
+    auth,
+    tontines: new TontineService({ prisma, clock }),
+    memberships: new MembershipService({ prisma, clock }),
+  };
 
   const app = Fastify({
     logger: loggerOptions(env),
@@ -89,6 +101,7 @@ export async function buildApp(deps: AppDependencies) {
 
   await app.register(healthRoutes, context);
   await app.register(authRoutes, { ...context, prefix: API_PREFIX });
+  await app.register(tontineRoutes, { ...context, prefix: API_PREFIX });
 
   return app;
 }
