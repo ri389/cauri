@@ -20,6 +20,7 @@ pnpm check                # format, lint, types, tests
 ```
 apps/api          API REST Fastify (/api/v1)
 packages/domain   Règles métier pures (tours, tirage vérifiable, statuts, journal d'audit)
+packages/contracts Schémas Zod partagés web + mobile, codes d'erreur, libellés français
 packages/config   Configuration TypeScript et ESLint partagée
 docs/decisions.md Journal des décisions techniques
 ```

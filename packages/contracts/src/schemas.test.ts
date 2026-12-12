@@ -1,0 +1,160 @@
+import { describe, expect, it } from 'vitest';
+import { z } from 'zod';
+import { loginBodySchema, registerBodySchema } from './auth.js';
+import { tontineDashboardSchema } from './dashboard.js';
+import * as contracts from './index.js';
+import {
+  calendarDateSchema,
+  idempotencyKeySchema,
+  optionalTextSchema,
+  paginationQuerySchema,
+} from './common.js';
+import { declarePaymentBodySchema, rejectDeclarationBodySchema } from './payments.js';
+import { createTontineBodySchema, updateTontineBodySchema } from './tontines.js';
+
+const validTontine = {
+  name: '  Tontine   du marché ',
+  contributionAmount: 10_000,
+  frequency: 'MONTHLY',
+  startDate: '2027-01-05',
+  payoutOrderMode: 'RANDOM_DRAW',
+};
+
+describe('registerBodySchema', () => {
+  it('normalizes phone and name, defaults the client type', () => {
+    expect(
+      registerBodySchema.parse({
+        phone: '01 97 00 00 00',
+        password: 'motdepasse',
+        displayName: '  Akossiwa   Dossou ',
+      }),
+    ).toEqual({
+      phone: '+2290197000000',
+      password: 'motdepasse',
+      displayName: 'Akossiwa Dossou',
+      clientType: 'WEB',
+    });
+  });
+
+  it('reports every invalid field', () => {
+    const result = registerBodySchema.safeParse({
+      phone: '12',
+      password: 'court',
+      displayName: 'A',
+    });
+    expect(result.success).toBe(false);
+    const paths = result.error?.issues.map((issue) => issue.path.join('.'));
+    expect(paths).toEqual(expect.arrayContaining(['phone', 'password', 'displayName']));
+  });
+
+  it('accepts any non-empty password at login', () => {
+    expect(loginBodySchema.safeParse({ phone: '0197000000', password: 'x' }).success).toBe(true);
+    expect(loginBodySchema.safeParse({ phone: '0197000000', password: '' }).success).toBe(false);
+  });
+});
+
+describe('tontine schemas', () => {
+  it('normalizes the name and defaults the grace period on creation', () => {
+    expect(createTontineBodySchema.parse(validTontine)).toMatchObject({
+      name: 'Tontine du marché',
+      gracePeriodDays: 0,
+    });
+  });
+
+  it.each([
+    ['decimal amount', { contributionAmount: 1000.5 }],
+    ['amount too small', { contributionAmount: 100 }],
+    ['impossible date', { startDate: '2027-02-30' }],
+    ['unknown frequency', { frequency: 'DAILY' }],
+    ['grace period too long', { gracePeriodDays: 30 }],
+  ])('rejects a %s', (_label, override) => {
+    expect(createTontineBodySchema.safeParse({ ...validTontine, ...override }).success).toBe(false);
+  });
+
+  it('never injects defaults into a partial update', () => {
+    // A missing field must stay missing, or a rename would reset the grace period.
+    expect(updateTontineBodySchema.parse({ name: 'Nouveau nom' })).toEqual({ name: 'Nouveau nom' });
+  });
+
+  it('rejects an empty update', () => {
+    expect(updateTontineBodySchema.safeParse({}).success).toBe(false);
+  });
+});
+
+describe('payment schemas', () => {
+  it('turns an empty reference into null', () => {
+    expect(declarePaymentBodySchema.parse({ method: 'CASH', reference: '   ' })).toEqual({
+      method: 'CASH',
+      reference: null,
+    });
+    expect(declarePaymentBodySchema.parse({ method: 'MTN_MOMO' })).toEqual({
+      method: 'MTN_MOMO',
+      reference: null,
+    });
+    expect(declarePaymentBodySchema.parse({ method: 'MOOV_MONEY', reference: ' TX123 ' })).toEqual({
+      method: 'MOOV_MONEY',
+      reference: 'TX123',
+    });
+  });
+
+  it('bounds the reference length', () => {
+    expect(optionalTextSchema(5).safeParse('123456').success).toBe(false);
+  });
+
+  it('requires a meaningful rejection reason', () => {
+    expect(rejectDeclarationBodySchema.parse({ reason: '  Montant   incorrect ' })).toEqual({
+      reason: 'Montant incorrect',
+    });
+    expect(rejectDeclarationBodySchema.safeParse({ reason: '  ' }).success).toBe(false);
+  });
+});
+
+describe('OpenAPI components', () => {
+  it('generates distinct components for derived schemas', () => {
+    const schema = z.toJSONSchema(tontineDashboardSchema, { io: 'output' }) as {
+      $defs: Record<string, unknown>;
+    };
+    expect(Object.keys(schema.$defs)).toEqual(
+      expect.arrayContaining(['TontineDashboard', 'Tontine', 'RoundDetail', 'Contribution']),
+    );
+  });
+
+  it('can generate every exported schema', () => {
+    for (const [name, value] of Object.entries(contracts)) {
+      if (value instanceof z.ZodType && name.endsWith('Schema')) {
+        expect(() => z.toJSONSchema(value, { io: 'input', unrepresentable: 'any' })).not.toThrow();
+      }
+    }
+  });
+});
+
+describe('common schemas', () => {
+  it('validates calendar dates', () => {
+    expect(calendarDateSchema.parse('2028-02-29')).toBe('2028-02-29');
+    expect(calendarDateSchema.safeParse('2027-02-29').success).toBe(false);
+  });
+
+  it('validates idempotency keys', () => {
+    expect(idempotencyKeySchema.safeParse('0b9d6c1e-2f3a-4c5d-8e9f-0a1b2c3d4e5f').success).toBe(
+      true,
+    );
+    expect(idempotencyKeySchema.safeParse('short').success).toBe(false);
+    expect(idempotencyKeySchema.safeParse('has spaces in it, sixteen+').success).toBe(false);
+  });
+
+  it('coerces and bounds pagination', () => {
+    expect(paginationQuerySchema.parse({ limit: '20' })).toEqual({ limit: 20 });
+    expect(paginationQuerySchema.parse({})).toEqual({ limit: 50 });
+    expect(paginationQuerySchema.safeParse({ limit: '500' }).success).toBe(false);
+  });
+
+  it('produces a JSON Schema usable by OpenAPI', () => {
+    const schema = z.toJSONSchema(createTontineBodySchema, { io: 'input' }) as {
+      $defs: Record<string, { properties: Record<string, unknown> }>;
+    };
+    // Schemas with a meta id become reusable OpenAPI components.
+    expect(Object.keys(schema.$defs.CreateTontineBody?.properties ?? {})).toEqual(
+      expect.arrayContaining(['name', 'contributionAmount', 'startDate', 'payoutOrderMode']),
+    );
+  });
+});
