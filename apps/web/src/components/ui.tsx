@@ -1,3 +1,4 @@
+import Image from 'next/image';
 import type { ReactNode } from 'react';
 import { initials, type Tone } from '@/lib/format';
 
@@ -9,11 +10,27 @@ export function Avatar({
   name,
   me = false,
   size = 40,
+  src = null,
 }: {
   name: string;
   me?: boolean;
   size?: number;
+  /** Profile photo URL (see `avatarPath`); initials without one. */
+  src?: string | null;
 }) {
+  if (src) {
+    return (
+      <Image
+        src={src}
+        alt=""
+        width={size}
+        height={size}
+        unoptimized
+        className="avatar object-cover"
+        style={{ width: size, height: size }}
+      />
+    );
+  }
   return (
     <span
       className={`avatar ${me ? 'bg-brand! text-white!' : ''}`}

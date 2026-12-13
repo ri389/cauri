@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { BackIcon } from '@/components/icons';
 import { PayoutSection, RoundBadge, RoundCounts, RoundProgress } from '@/components/round';
 import { Avatar, Pill } from '@/components/ui';
-import { getRound, getTontine } from '@/lib/data';
+import { getMemberAvatars, getRound, getTontine } from '@/lib/data';
 import { contributionBadge, dueIn } from '@/lib/format';
 
 export async function generateMetadata({ params }: { params: Promise<{ roundId: string }> }) {
@@ -51,7 +51,11 @@ export default async function RoundPage({
   params: Promise<{ id: string; roundId: string }>;
 }) {
   const { id, roundId } = await params;
-  const [tontine, round] = await Promise.all([getTontine(id), getRound(roundId)]);
+  const [tontine, round, avatars] = await Promise.all([
+    getTontine(id),
+    getRound(roundId),
+    getMemberAvatars(id),
+  ]);
   const myMembershipId = tontine.myMembership.membershipId;
   const organizer = tontine.myMembership.role === 'ORGANIZER';
 
@@ -80,6 +84,7 @@ export default async function RoundPage({
             name={round.beneficiary.displayName}
             me={round.beneficiary.membershipId === myMembershipId}
             size={44}
+            src={avatars.get(round.beneficiary.membershipId)}
           />
           <div className="flex flex-col">
             <span className="label">Reçoit le pot</span>
@@ -104,7 +109,12 @@ export default async function RoundPage({
               (contribution.displayStatus === 'PENDING' || contribution.displayStatus === 'LATE');
             return (
               <li key={contribution.id} className="flex gap-3 py-3">
-                <Avatar name={contribution.displayName} me={me} size={36} />
+                <Avatar
+                  name={contribution.displayName}
+                  me={me}
+                  size={36}
+                  src={avatars.get(contribution.membershipId)}
+                />
                 <div className="flex min-w-0 grow flex-col gap-1.5">
                   <div className="flex items-center justify-between gap-2">
                     <strong className="truncate">

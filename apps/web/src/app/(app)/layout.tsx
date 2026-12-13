@@ -4,10 +4,12 @@ import { BottomNav, SideLink, SideMainLinks } from '@/components/nav';
 import { Avatar, CauriMark, Pill } from '@/components/ui';
 import { getMe, getMyTontines } from '@/lib/data';
 import { tontineBadge } from '@/lib/format';
+import { avatarPath } from '@/lib/paths';
 
 /** Signed-in shell: sidebar on large screens, top bar + bottom navigation on phones. */
 export default async function AppLayout({ children }: { children: ReactNode }) {
   const [me, tontines] = await Promise.all([getMe(), getMyTontines()]);
+  const myPhoto = avatarPath(me.id, me.avatarUpdatedAt);
   return (
     <div className="min-h-dvh lg:flex">
       <aside className="sticky top-0 hidden h-dvh w-[272px] shrink-0 flex-col gap-6 overflow-y-auto border-r border-line bg-white px-4 py-6 lg:flex">
@@ -33,7 +35,7 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
         </nav>
         <div className="mt-auto border-t border-line pt-4">
           <SideLink href="/profil">
-            <Avatar name={me.displayName} me size={32} />
+            <Avatar name={me.displayName} me size={32} src={myPhoto} />
             <span className="truncate">{me.displayName}</span>
           </SideLink>
         </div>
@@ -46,7 +48,7 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
             <span className="text-lg font-extrabold tracking-tight">Cauri</span>
           </Link>
           <Link href="/profil" aria-label="Mon profil" className="no-underline">
-            <Avatar name={me.displayName} me size={34} />
+            <Avatar name={me.displayName} me size={34} src={myPhoto} />
           </Link>
         </header>
         <main

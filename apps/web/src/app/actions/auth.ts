@@ -1,8 +1,12 @@
 'use server';
 
 import {
+  AVATAR_MAX_BYTES,
+  AVATAR_MEDIA_TYPES,
   authResponseSchema,
+  errorMessageFr,
   changePasswordBodySchema,
+  changePhoneBodySchema,
   loginBodySchema,
   registerBodySchema,
   updateMeBodySchema,
@@ -107,5 +111,49 @@ export async function changePassword(_state: ActionState, form: FormData): Promi
     await clearSession();
     await flash('Mot de passe changé. Reconnectez-vous avec le nouveau.');
     redirect('/connexion');
+  });
+}
+
+const isAvatarType = (type: string): boolean =>
+  (AVATAR_MEDIA_TYPES as readonly string[]).includes(type);
+
+export async function uploadAvatar(_state: ActionState, form: FormData): Promise<ActionState> {
+  const photo = form.get('photo');
+  if (!(photo instanceof File) || photo.size === 0) return { error: 'Choisissez une photo.' };
+  if (!isAvatarType(photo.type) || photo.size > AVATAR_MAX_BYTES) {
+    return { error: errorMessageFr('INVALID_IMAGE') };
+  }
+  return attempt(async () => {
+    await api('/me/avatar', {
+      method: 'PUT',
+      raw: { data: photo, contentType: photo.type },
+      schema: userSchema,
+    });
+    await flash('Photo de profil enregistrée');
+    revalidatePath('/', 'layout');
+    return { ok: true };
+  });
+}
+
+export async function removeAvatar(_state?: ActionState, _form?: FormData): Promise<ActionState> {
+  return attempt(async () => {
+    await api('/me/avatar', { method: 'DELETE', schema: userSchema });
+    await flash('Photo de profil retirée');
+    revalidatePath('/', 'layout');
+    return { ok: true };
+  });
+}
+
+export async function changePhone(_state: ActionState, form: FormData): Promise<ActionState> {
+  const input = parseForm(changePhoneBodySchema, {
+    phone: formText(form, 'phone'),
+    currentPassword: formText(form, 'currentPassword'),
+  });
+  if (!input.ok) return input.state;
+  return attempt(async () => {
+    await api('/me/phone', { method: 'POST', body: input.data, schema: userSchema });
+    await flash('Numéro mis à jour. Utilisez-le pour vous connecter.');
+    revalidatePath('/', 'layout');
+    return { ok: true };
   });
 }

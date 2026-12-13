@@ -279,6 +279,46 @@ describe('profile and password', () => {
     expect((await login(phone)).statusCode).toBe(401);
     expect((await login(phone, 'nouveau-mot-de-passe')).statusCode).toBe(200);
   });
+
+  it('changes the login phone number after checking the password', async () => {
+    const { phone, tokens } = await registered();
+    const { phone: taken } = await registered();
+    const newPhone = uniquePhone();
+
+    const wrong = await authed('POST', '/api/v1/me/phone', tokens.accessToken, {
+      phone: newPhone,
+      currentPassword: 'pas-le-bon',
+    });
+    expect(wrong.json()).toMatchObject({ code: 'INVALID_CREDENTIALS' });
+
+    const conflict = await authed('POST', '/api/v1/me/phone', tokens.accessToken, {
+      phone: taken,
+      currentPassword: PASSWORD,
+    });
+    expect(conflict.statusCode).toBe(409);
+    expect(conflict.json()).toMatchObject({ code: 'PHONE_ALREADY_REGISTERED' });
+
+    const invalid = await authed('POST', '/api/v1/me/phone', tokens.accessToken, {
+      phone: '12',
+      currentPassword: PASSWORD,
+    });
+    expect(invalid.statusCode).toBe(400);
+
+    const same = await authed('POST', '/api/v1/me/phone', tokens.accessToken, {
+      phone,
+      currentPassword: PASSWORD,
+    });
+    expect(same.statusCode).toBe(200);
+
+    const changed = await authed('POST', '/api/v1/me/phone', tokens.accessToken, {
+      phone: newPhone,
+      currentPassword: PASSWORD,
+    });
+    expect(changed.statusCode).toBe(200);
+    expect(changed.json()).toMatchObject({ phoneVerified: false });
+    expect((await login(phone)).statusCode).toBe(401);
+    expect((await login(newPhone)).statusCode).toBe(200);
+  });
 });
 
 describe('per-IP rate limit', () => {

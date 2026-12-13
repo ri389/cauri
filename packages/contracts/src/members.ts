@@ -23,6 +23,8 @@ export const memberSchema = z
     userId: idSchema,
     displayName: z.string(),
     phone: z.string(),
+    /** Null without a profile photo. */
+    avatarUpdatedAt: timestampSchema.nullable(),
     role: z.enum(MEMBERSHIP_ROLES),
     payoutPosition: z.number().int().nullable(),
     joinedAt: timestampSchema,

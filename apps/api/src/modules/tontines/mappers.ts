@@ -33,7 +33,7 @@ export function toTontineDto(row: TontineRow, actor: Actor): TontineDto {
 }
 
 export const memberInclude = {
-  user: { select: { id: true, displayName: true, phone: true } },
+  user: { select: { id: true, displayName: true, phone: true, avatarUpdatedAt: true } },
 } satisfies Prisma.MembershipInclude;
 
 export type MemberRow = Prisma.MembershipGetPayload<{ include: typeof memberInclude }>;
@@ -44,6 +44,7 @@ export function toMemberDto(row: MemberRow, standing: Member['standing'] = null)
     userId: row.user.id,
     displayName: row.user.displayName,
     phone: row.user.phone,
+    avatarUpdatedAt: row.user.avatarUpdatedAt?.toISOString() ?? null,
     role: row.role,
     payoutPosition: row.payoutPosition,
     joinedAt: row.joinedAt.toISOString(),

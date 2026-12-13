@@ -1,6 +1,7 @@
 import {
   authResponseSchema,
   changePasswordBodySchema,
+  changePhoneBodySchema,
   loginBodySchema,
   logoutBodySchema,
   refreshBodySchema,
@@ -112,6 +113,22 @@ export const authRoutes: FastifyPluginCallbackZod<AppContext> = (app, ctx, done)
       },
     },
     (request) => auth.updateProfile(currentAuth(request).userId, request.body),
+  );
+
+  app.post(
+    '/me/phone',
+    {
+      onRequest: authenticate,
+      config: { rateLimit },
+      schema: {
+        tags: ['Auth'],
+        summary: 'Change the login phone number (requires the password)',
+        security: bearerSecurity,
+        body: changePhoneBodySchema,
+        response: { 200: userSchema, ...errorResponses(400, 401, 409, 422, 429) },
+      },
+    },
+    (request) => auth.changePhone(currentAuth(request).userId, request.body),
   );
 
   app.post(

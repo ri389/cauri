@@ -22,3 +22,12 @@ export function loginPath(next?: string): string {
     ? '/connexion'
     : `/connexion?suivant=${encodeURIComponent(target)}`;
 }
+
+/**
+ * Where the browser loads a profile photo (through this site, which adds the
+ * session). The version changes the URL when the photo changes.
+ */
+export function avatarPath(userId: string, updatedAt: string | null): string | null {
+  if (updatedAt === null) return null;
+  return `/avatars/${userId}?v=${Date.parse(updatedAt).toString(36)}`;
+}

@@ -2,6 +2,10 @@ import { expect, test, type Browser, type Page } from '@playwright/test';
 
 const PASSWORD = 'e2e-password-cauri';
 
+/** A 40×30 PNG, enough to go through the whole photo pipeline. */
+const SAMPLE_PNG =
+  'iVBORw0KGgoAAAANSUhEUgAAACgAAAAeCAIAAADRv8uKAAAACXBIWXMAAAPoAAAD6AG1e1JrAAAAPUlEQVRIie3VQQ0AMAwCwOlDL6KQMRnb45L+mzSUO2uezLG4Tj3hineqApnKDCSKxWCxWBwWg8VicV+xeAEycOaZ3dP4lgAAAABJRU5ErkJggg==';
+
 /** A fresh Benin mobile number per run, so the test can be replayed. */
 function randomPhone(): string {
   const digits = String(Math.floor(Math.random() * 1_000_000)).padStart(6, '0');
@@ -134,7 +138,34 @@ test('the profile is edited through dialogs', async ({ page }) => {
   await expectToast(page, 'Nom enregistré');
   await expect(nameDialog).toBeHidden();
   await expect(page.getByRole('heading', { name: 'Kossiwa Adjovi' })).toBeVisible();
+
+  // A profile photo: chosen, previewed, saved, then shown in the header.
+  await page.getByRole('button', { name: 'Ajouter une photo de profil' }).click();
+  const photoDialog = page.getByRole('dialog', { name: 'Photo de profil' });
+  await photoDialog.getByLabel('Choisir une photo').setInputFiles({
+    name: 'photo.png',
+    mimeType: 'image/png',
+    buffer: Buffer.from(SAMPLE_PNG, 'base64'),
+  });
+  await page.screenshot({ path: 'test-results/profil-photo.png' });
+  await photoDialog.getByRole('button', { name: 'Enregistrer cette photo' }).click();
+  await expectToast(page, 'Photo de profil enregistrée');
+  const headerPhoto = page.getByRole('link', { name: 'Mon profil' }).locator('img');
+  await expect(headerPhoto).toHaveAttribute('src', /^\/avatars\//);
+  await expect
+    .poll(() => headerPhoto.evaluate((img: HTMLImageElement) => img.naturalWidth))
+    .toBe(256);
   await page.screenshot({ path: 'test-results/profil.png' });
+
+  // The phone number (the login) changes with the password.
+  const newPhone = randomPhone();
+  await page.getByRole('button', { name: 'Modifier : téléphone' }).click();
+  const phoneDialog = page.getByRole('dialog', { name: 'Modifier mon numéro' });
+  await phoneDialog.getByLabel('Nouveau numéro').fill(newPhone);
+  await phoneDialog.getByLabel('Mot de passe actuel').fill(PASSWORD);
+  await phoneDialog.getByRole('button', { name: 'Changer de numéro' }).click();
+  await expectToast(page, 'Numéro mis à jour');
+  await expect(page.getByText(`+229 ${newPhone.replace(/(\d{2})(?=\d)/g, '$1 ')}`)).toBeVisible();
 
   // The new password must be confirmed.
   await page.getByRole('button', { name: 'Changer mon mot de passe' }).click();

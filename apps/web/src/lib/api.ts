@@ -33,7 +33,10 @@ type Method = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
 
 interface RequestOptions<S extends z.ZodType> {
   method?: Method;
+  /** Sent as JSON. */
   body?: unknown;
+  /** Sent as is, instead of `body` (e.g. an image upload). */
+  raw?: { data: Blob; contentType: string };
   /** Validates (and types) the response body. Omit for 204 responses. */
   schema?: S;
   /** Required by the API on payment writes. */
@@ -52,9 +55,10 @@ export async function api<S extends z.ZodType = z.ZodUndefined>(
   path: `/${string}`,
   options: RequestOptions<S> = {},
 ): Promise<z.output<S>> {
-  const { method = 'GET', body, schema, idempotencyKey, auth = true } = options;
+  const { method = 'GET', body, raw, schema, idempotencyKey, auth = true } = options;
   const requestHeaders = new Headers({ accept: 'application/json' });
-  if (body !== undefined) requestHeaders.set('content-type', 'application/json');
+  if (raw) requestHeaders.set('content-type', raw.contentType);
+  else if (body !== undefined) requestHeaders.set('content-type', 'application/json');
   if (idempotencyKey) requestHeaders.set(IDEMPOTENCY_KEY_HEADER, idempotencyKey);
   // Lets the API rate-limit per browser rather than per web server.
   const forwardedFor = (await headers()).get('x-forwarded-for');
@@ -70,7 +74,7 @@ export async function api<S extends z.ZodType = z.ZodUndefined>(
     response = await fetch(`${apiBase()}${path}`, {
       method,
       headers: requestHeaders,
-      body: body === undefined ? undefined : JSON.stringify(body),
+      body: raw ? raw.data : body === undefined ? undefined : JSON.stringify(body),
       cache: 'no-store',
       signal: AbortSignal.timeout(TIMEOUT_MS),
     });

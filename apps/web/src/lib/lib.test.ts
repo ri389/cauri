@@ -16,7 +16,7 @@ import {
   urgencyBadge,
 } from './format';
 import { describeEvent, type JournalLine } from './journal';
-import { isPublicPath, loginPath, safeNextPath } from './paths';
+import { avatarPath, isPublicPath, loginPath, safeNextPath } from './paths';
 import { accessTokenExpiry, needsRefresh } from './tokens';
 
 const flat = (line: JournalLine) => line.sentence.map((run) => run.text).join('');
@@ -70,6 +70,13 @@ describe('paths', () => {
     expect(loginPath()).toBe('/connexion');
     expect(loginPath('/')).toBe('/connexion');
     expect(loginPath('/rejoindre/abc')).toBe('/connexion?suivant=%2Frejoindre%2Fabc');
+  });
+
+  it('versions profile photo URLs', () => {
+    expect(avatarPath('u1', null)).toBeNull();
+    const first = avatarPath('u1', '2026-12-13T09:00:00.000Z');
+    expect(first).toMatch(/^\/avatars\/u1\?v=[0-9a-z]+$/);
+    expect(avatarPath('u1', '2026-12-13T09:00:01.000Z')).not.toBe(first);
   });
 });
 

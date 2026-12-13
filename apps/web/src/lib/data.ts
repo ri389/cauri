@@ -18,6 +18,7 @@ import {
 import { notFound } from 'next/navigation';
 import { cache } from 'react';
 import { api, ApiProblem } from './api';
+import { avatarPath } from './paths';
 
 /** 404 from the API (unknown, or not a member) → this site's 404 page. */
 async function orNotFound<T>(load: Promise<T>): Promise<T> {
@@ -61,6 +62,14 @@ export const getMembers = cache(
   async (id: string) =>
     (await orNotFound(api(`/tontines/${id}/members`, { schema: memberListSchema }))).items,
 );
+
+/** Profile photo URL of each member, by membership id (lists show memberships). */
+export const getMemberAvatars = cache(async (id: string) => {
+  const members = await getMembers(id);
+  return new Map(
+    members.map((m) => [m.membershipId, avatarPath(m.userId, m.avatarUpdatedAt)] as const),
+  );
+});
 
 export const getRounds = cache(
   async (id: string) =>

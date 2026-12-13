@@ -53,6 +53,15 @@ export const changePasswordBodySchema = z
   .meta({ id: 'ChangePasswordBody' });
 export type ChangePasswordBody = z.infer<typeof changePasswordBodySchema>;
 
+/** The phone number is the login: changing it requires the password. */
+export const changePhoneBodySchema = z
+  .object({
+    phone: phoneSchema,
+    currentPassword: z.string().min(1).max(PASSWORD_MAX_LENGTH),
+  })
+  .meta({ id: 'ChangePhoneBody' });
+export type ChangePhoneBody = z.input<typeof changePhoneBodySchema>;
+
 export const updateMeBodySchema = z
   .object({ displayName: displayNameSchema })
   .meta({ id: 'UpdateMeBody' });
@@ -64,9 +73,17 @@ export const userSchema = z
     phone: z.string(),
     displayName: z.string(),
     phoneVerified: z.boolean(),
+    /** Null without a profile photo; otherwise versions its URL. */
+    avatarUpdatedAt: timestampSchema.nullable(),
     createdAt: timestampSchema,
   })
   .meta({ id: 'User' });
+
+/** Profile photos: what `PUT /me/avatar` accepts (the body is the image itself). */
+export const AVATAR_MEDIA_TYPES = ['image/jpeg', 'image/png', 'image/webp'] as const;
+export const AVATAR_MAX_BYTES = 5 * 1024 * 1024;
+/** Side of the square WebP the API stores and serves. */
+export const AVATAR_SIZE = 256;
 export type User = z.infer<typeof userSchema>;
 
 export const tokenPairSchema = z

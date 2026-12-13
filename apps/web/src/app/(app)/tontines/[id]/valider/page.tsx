@@ -7,7 +7,13 @@ import { SubmitButton } from '@/components/client';
 import { ActionForm, ReviewButtons } from '@/components/forms';
 import { CashIcon, CheckIcon } from '@/components/icons';
 import { Avatar, EmptyState, Pill } from '@/components/ui';
-import { getPendingDeclarations, getRound, getRounds, getTontine } from '@/lib/data';
+import {
+  getMemberAvatars,
+  getPendingDeclarations,
+  getRound,
+  getRounds,
+  getTontine,
+} from '@/lib/data';
 
 export const metadata = { title: 'Paiements à valider' };
 
@@ -17,7 +23,11 @@ export default async function ReviewPage({ params }: { params: Promise<{ id: str
   if (tontine.myMembership.role !== 'ORGANIZER' || tontine.status !== 'ACTIVE') {
     redirect(`/tontines/${id}` as Route);
   }
-  const [pending, rounds] = await Promise.all([getPendingDeclarations(id), getRounds(id)]);
+  const [pending, rounds, avatars] = await Promise.all([
+    getPendingDeclarations(id),
+    getRounds(id),
+    getMemberAvatars(id),
+  ]);
 
   // Cash can be recorded for the current round and anything due or overdue,
   // not for rounds further ahead.
@@ -42,10 +52,10 @@ export default async function ReviewPage({ params }: { params: Promise<{ id: str
             Aucun paiement n’attend votre confirmation.
           </EmptyState>
         ) : (
-          pending.map(({ declaration, displayName, roundNumber, dueDate }) => (
+          pending.map(({ declaration, displayName, roundNumber, dueDate, membershipId }) => (
             <article key={declaration.id} className="card gap-3">
               <div className="flex items-start gap-3">
-                <Avatar name={displayName} size={40} />
+                <Avatar name={displayName} size={40} src={avatars.get(membershipId)} />
                 <div className="flex min-w-0 grow flex-col">
                   <strong>{displayName}</strong>
                   <span className="label">

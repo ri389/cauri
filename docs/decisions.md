@@ -243,3 +243,15 @@ Les entrées ne sont jamais réécrites : si une décision change, une nouvelle 
   - **Vérifications côté client** : le tirage au sort est recalculé dans le navigateur avec le code de `@cauri/domain` (`verifyDraw`). Le membre n'a donc pas à faire confiance au serveur.
 - **Adresse IP des clients** : l'API voit l'adresse du serveur web, pas celle du navigateur. Le site transmet `X-Forwarded-For`, que l'API ne prend en compte que derrière un proxy de confiance (`TRUST_PROXY`, à régler au déploiement, étape 10). D'ici là, la limite de débit des routes d'authentification s'applique à l'ensemble du site web.
 - **Tests** : les fonctions pures (formatage, journal, chemins, jetons) sont couvertes par des tests unitaires. Le parcours complet (inscription, création, invitation, adhésion, démarrage, déclaration, validation, espèces, versement, journal intègre) est couvert par Playwright (`pnpm --filter @cauri/web test:e2e`, API démarrée).
+
+## D-029 — Photos de profil
+
+- **Stockage** : dans PostgreSQL (table `user_avatars`, séparée de `users` pour qu'une lecture d'utilisateur ne charge jamais l'image). Une photo pèse environ 10 Ko après traitement : pas besoin de stockage objet, et elle est sauvegardée avec le reste. `users.avatar_updated_at` sert de version : l'URL change quand la photo change, ce qui permet un cache navigateur « immutable ».
+- **Traitement** : l'API reconnaît le format à ses premiers octets (JPEG, PNG, WebP uniquement : un SVG ou un fichier déguisé n'atteint jamais le décodeur), limite le nombre de pixels (bombes de décompression), puis ré-encode avec `sharp` en WebP 256×256, recadré sur la zone la plus intéressante. Le fichier produit ne contient aucune métadonnée : la position GPS qu'un téléphone enregistre dans ses photos disparaît.
+- **Envoi** : le navigateur réduit d'abord la photo à 1024 px au plus (quelques centaines de Ko au lieu de 3 à 8 Mo), ce qui compte sur les forfaits mobiles. Cette étape convertit aussi les photos HEIC des iPhone, que Safari sait décoder. L'API accepte au plus 5 Mo.
+- **Visibilité** : une photo n'est visible que par son propriétaire et par les membres d'une tontine en commun. Les autres reçoivent la même 404 que pour un compte sans photo. Le navigateur charge les photos via le site (`/avatars/:userId`), qui ajoute la session : le jeton d'accès ne quitte jamais le serveur web (D-028).
+
+## D-030 — Changement du numéro de téléphone
+
+- **Décision** : `POST /me/phone` change le numéro de connexion après vérification du mot de passe actuel. Un numéro déjà utilisé est refusé (`409 PHONE_ALREADY_REGISTERED`), et le numéro repasse à « non vérifié ».
+- **Limite assumée** : la possession du nouveau numéro n'est pas prouvée par SMS, comme à l'inscription. Quand un fournisseur SMS sera branché, les deux parcours recevront un code de vérification.

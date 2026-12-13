@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { CheckIcon, ReviewIcon } from '@/components/icons';
 import { CurrentRoundCard } from '@/components/round';
 import { Notice, ProgressBar, Stat } from '@/components/ui';
-import { getTontine, getTontineDashboard } from '@/lib/data';
+import { getMemberAvatars, getTontine, getTontineDashboard } from '@/lib/data';
 import { plural } from '@/lib/format';
 import { Preparation } from './preparation';
 
@@ -18,7 +18,7 @@ export default async function TontinePage({ params }: { params: Promise<{ id: st
   const tontine = await getTontine(id);
   if (tontine.startedAt === null) return <Preparation tontine={tontine} />;
 
-  const dashboard = await getTontineDashboard(id);
+  const [dashboard, avatars] = await Promise.all([getTontineDashboard(id), getMemberAvatars(id)]);
   const { currentRound: round, totals, myStanding: standing } = dashboard;
   const organizer = tontine.myMembership.role === 'ORGANIZER';
   const myMembershipId = tontine.myMembership.membershipId;
@@ -57,6 +57,7 @@ export default async function TontinePage({ params }: { params: Promise<{ id: st
             tontineId={id}
             myMembershipId={myMembershipId}
             organizer={organizer}
+            avatars={avatars}
           />
         ) : (
           <section className="card">

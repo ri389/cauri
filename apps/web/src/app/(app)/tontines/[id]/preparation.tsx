@@ -18,6 +18,7 @@ import { ActionForm, PayoutOrderEditor } from '@/components/forms';
 import { CheckIcon, DiceIcon, WhatsAppIcon } from '@/components/icons';
 import { Avatar, Notice, Pill } from '@/components/ui';
 import { getCurrentInvitation, getDraw, getMembers } from '@/lib/data';
+import { avatarPath } from '@/lib/paths';
 import { env } from '@/lib/env';
 import { plural } from '@/lib/format';
 
@@ -38,7 +39,12 @@ function MemberRows({
         const me = member.membershipId === tontine.myMembership.membershipId;
         return (
           <li key={member.membershipId} className="flex items-center gap-3 py-2.5">
-            <Avatar name={member.displayName} me={me} size={36} />
+            <Avatar
+              name={member.displayName}
+              me={me}
+              size={36}
+              src={avatarPath(member.userId, member.avatarUpdatedAt)}
+            />
             <span className="flex min-w-0 grow flex-col">
               <span className="truncate font-medium">
                 {member.displayName}

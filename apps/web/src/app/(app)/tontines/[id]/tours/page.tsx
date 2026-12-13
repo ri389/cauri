@@ -5,7 +5,7 @@ import { notFound } from 'next/navigation';
 import { ChevronIcon } from '@/components/icons';
 import { RoundBadge, RoundCounts, RoundProgress } from '@/components/round';
 import { Avatar } from '@/components/ui';
-import { getRounds, getTontine } from '@/lib/data';
+import { getMemberAvatars, getRounds, getTontine } from '@/lib/data';
 
 export const metadata = { title: 'Tours' };
 
@@ -13,7 +13,7 @@ export default async function RoundsPage({ params }: { params: Promise<{ id: str
   const { id } = await params;
   const tontine = await getTontine(id);
   if (tontine.startedAt === null) notFound();
-  const rounds = await getRounds(id);
+  const [rounds, avatars] = await Promise.all([getRounds(id), getMemberAvatars(id)]);
 
   return (
     <ol className="m-0 grid list-none gap-3 p-0 md:grid-cols-2">
@@ -35,6 +35,7 @@ export default async function RoundsPage({ params }: { params: Promise<{ id: str
                 name={round.beneficiary.displayName}
                 me={round.beneficiary.membershipId === tontine.myMembership.membershipId}
                 size={32}
+                src={avatars.get(round.beneficiary.membershipId)}
               />
               <span className="text-[15px]">
                 <span className="text-muted">Pour </span>

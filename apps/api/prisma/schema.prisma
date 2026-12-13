@@ -123,6 +123,8 @@ model User {
   /// argon2id hash. Nullable to allow future OTP-only accounts.
   passwordHash    String?   @map("password_hash")
   displayName     String    @map("display_name")
+  /// Set when a profile photo exists; its value versions the photo URL.
+  avatarUpdatedAt DateTime? @map("avatar_updated_at") @db.Timestamptz(3)
   createdAt       DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt       DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
 
@@ -135,6 +137,7 @@ model User {
   recordedPayouts      Payout[]
   auditEvents          AuditEvent[]
   idempotencyRecords   IdempotencyRecord[]
+  avatar               UserAvatar?
 
   @@map("users")
 }
@@ -202,6 +205,18 @@ model Tontine {
 
   @@index([organizerId])
   @@map("tontines")
+}
+
+/// Profile photo, re-encoded by the API (256×256 WebP, no metadata). Kept out
+/// of `users` so that reading a user never loads the image.
+model UserAvatar {
+  userId    String   @id @map("user_id") @db.Uuid
+  data      Bytes
+  updatedAt DateTime @map("updated_at") @db.Timestamptz(3)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("user_avatars")
 }
 
 model Membership {

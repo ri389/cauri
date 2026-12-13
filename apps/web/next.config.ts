@@ -9,6 +9,10 @@ const config: NextConfig = {
   poweredByHeader: false,
   reactStrictMode: true,
   typedRoutes: true,
+  experimental: {
+    // Profile photos are downscaled in the browser first; this leaves margin.
+    serverActions: { bodySizeLimit: '2mb' },
+  },
   headers() {
     return Promise.resolve([
       {

@@ -17,6 +17,7 @@ export const API_ONLY_ERROR_CODES = [
   'IDEMPOTENCY_KEY_REUSED',
   'CONCURRENT_MODIFICATION',
   'RATE_LIMITED',
+  'INVALID_IMAGE',
   'INTERNAL_ERROR',
 ] as const;
 
@@ -78,6 +79,8 @@ export const errorMessagesFr: Readonly<Record<ApiErrorCode, string>> = {
   SESSION_REVOKED: 'Votre session a été fermée. Veuillez vous reconnecter.',
   PHONE_ALREADY_REGISTERED: 'Un compte existe déjà avec ce numéro.',
   NOT_FOUND: 'Élément introuvable.',
+  INVALID_IMAGE:
+    'Cette image est illisible. Choisissez une photo JPEG, PNG ou WebP de moins de 5 Mo.',
   INVITATION_INVALID: 'Ce lien d’invitation n’est plus valable.',
   ALREADY_MEMBER: 'Vous êtes déjà membre de cette tontine.',
   IDEMPOTENCY_KEY_REQUIRED: 'La requête est incomplète. Veuillez réessayer.',

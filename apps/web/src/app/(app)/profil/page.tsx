@@ -1,11 +1,18 @@
 import { formatPhone } from '@cauri/contracts';
-import { changePassword, logout, updateProfile } from '@/app/actions/auth';
+import {
+  changePassword,
+  changePhone,
+  logout,
+  removeAvatar,
+  updateProfile,
+  uploadAvatar,
+} from '@/app/actions/auth';
 import { SubmitButton } from '@/components/client';
-import { ChangePasswordButton, EditableField } from '@/components/forms';
+import { AvatarEditor, ChangePasswordButton, EditableField, PhoneField } from '@/components/forms';
 import { LogoutIcon } from '@/components/icons';
-import { Avatar } from '@/components/ui';
 import { getMe } from '@/lib/data';
 import { splitName } from '@/lib/format';
+import { avatarPath } from '@/lib/paths';
 
 export const metadata = { title: 'Profil' };
 
@@ -16,7 +23,12 @@ export default async function ProfilePage() {
   return (
     <div className="mx-auto flex w-full max-w-[560px] flex-col gap-4">
       <div className="flex items-center gap-4">
-        <Avatar name={me.displayName} me size={64} />
+        <AvatarEditor
+          name={me.displayName}
+          src={avatarPath(me.id, me.avatarUpdatedAt)}
+          uploadAction={uploadAvatar}
+          removeAction={removeAvatar}
+        />
         <h1 className="title text-2xl">{me.displayName}</h1>
       </div>
 
@@ -41,11 +53,7 @@ export default async function ProfilePage() {
             action={updateProfile}
             autoComplete="family-name"
           />
-          <div className="flex flex-col py-3">
-            <span className="label">Téléphone</span>
-            <span className="text-[17px] font-medium tabular-nums">{formatPhone(me.phone)}</span>
-            <span className="label">Votre numéro sert à vous connecter.</span>
-          </div>
+          <PhoneField phone={formatPhone(me.phone)} action={changePhone} />
         </div>
       </section>
 
@@ -57,7 +65,10 @@ export default async function ProfilePage() {
       </section>
 
       <form action={logout}>
-        <SubmitButton className="btn btn-danger w-full" pendingLabel="Déconnexion…">
+        <SubmitButton
+          className="btn btn-danger w-full max-lg:bg-late-soft"
+          pendingLabel="Déconnexion…"
+        >
           <LogoutIcon size={20} />
           Se déconnecter
         </SubmitButton>

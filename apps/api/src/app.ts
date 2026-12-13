@@ -20,6 +20,8 @@ import { AccessTokens } from './modules/auth/tokens.js';
 import { AuditService } from './modules/audit/audit-service.js';
 import { DashboardService } from './modules/dashboard/dashboard-service.js';
 import { PaymentService } from './modules/payments/payment-service.js';
+import { AvatarService } from './modules/profile/avatar-service.js';
+import { profileRoutes } from './modules/profile/routes.js';
 import { RoundService } from './modules/rounds/round-service.js';
 import { readRoutes } from './modules/rounds/routes.js';
 import { paymentRoutes } from './modules/payments/routes.js';
@@ -40,6 +42,7 @@ export interface AppContext {
   rounds: RoundService;
   dashboards: DashboardService;
   auditLog: AuditService;
+  avatars: AvatarService;
 }
 
 export interface AppDependencies {
@@ -88,6 +91,7 @@ export async function buildApp(deps: AppDependencies) {
     rounds: new RoundService({ prisma, clock }),
     dashboards: new DashboardService({ prisma, clock }),
     auditLog: new AuditService({ prisma, clock }),
+    avatars: new AvatarService({ prisma, clock }),
   };
 
   const app = Fastify({
@@ -118,6 +122,7 @@ export async function buildApp(deps: AppDependencies) {
   await app.register(tontineRoutes, { ...context, prefix: API_PREFIX });
   await app.register(paymentRoutes, { ...context, prefix: API_PREFIX });
   await app.register(readRoutes, { ...context, prefix: API_PREFIX });
+  await app.register(profileRoutes, { ...context, prefix: API_PREFIX });
 
   return app;
 }

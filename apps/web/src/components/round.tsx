@@ -65,9 +65,12 @@ export function RoundBadge({ round }: { round: RoundSummary }) {
 export function ContributionList({
   round,
   myMembershipId,
+  avatars,
 }: {
   round: RoundDetail;
   myMembershipId: string;
+  /** Profile photo URLs by membership id. */
+  avatars: ReadonlyMap<string, string | null>;
 }) {
   return (
     <ul className="m-0 flex list-none flex-col divide-y divide-line p-0">
@@ -76,7 +79,12 @@ export function ContributionList({
         const me = contribution.membershipId === myMembershipId;
         return (
           <li key={contribution.id} className="flex items-center gap-3 py-2.5">
-            <Avatar name={contribution.displayName} me={me} size={36} />
+            <Avatar
+              name={contribution.displayName}
+              me={me}
+              size={36}
+              src={avatars.get(contribution.membershipId)}
+            />
             <span className="min-w-0 grow truncate">
               {contribution.displayName}
               {me && <span className="text-muted"> (vous)</span>}
@@ -152,12 +160,14 @@ export function CurrentRoundCard({
   tontineId,
   myMembershipId,
   organizer,
+  avatars,
 }: {
   round: RoundDetail;
   roundsTotal: number;
   tontineId: string;
   myMembershipId: string;
   organizer: boolean;
+  avatars: ReadonlyMap<string, string | null>;
 }) {
   return (
     <section aria-labelledby="tour-en-cours" className="card gap-4">
@@ -177,6 +187,7 @@ export function CurrentRoundCard({
           name={round.beneficiary.displayName}
           me={round.beneficiary.membershipId === myMembershipId}
           size={44}
+          src={avatars.get(round.beneficiary.membershipId)}
         />
         <div className="flex flex-col">
           <span className="label">Reçoit le pot</span>
@@ -190,7 +201,7 @@ export function CurrentRoundCard({
       </div>
       <RoundProgress round={round} />
       <RoundCounts counts={round.counts} />
-      <ContributionList round={round} myMembershipId={myMembershipId} />
+      <ContributionList round={round} myMembershipId={myMembershipId} avatars={avatars} />
       <PayoutSection round={round} organizer={organizer} />
       <Link
         href={`/tontines/${tontineId}/tours/${round.id}` as Route}

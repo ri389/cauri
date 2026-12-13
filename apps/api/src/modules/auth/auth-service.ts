@@ -37,9 +37,13 @@ export function toUserDto(user: User): UserDto {
     phone: user.phone,
     displayName: user.displayName,
     phoneVerified: user.phoneVerifiedAt !== null,
+    avatarUpdatedAt: user.avatarUpdatedAt?.toISOString() ?? null,
     createdAt: user.createdAt.toISOString(),
   };
 }
+
+const phoneTaken = () =>
+  new ApiError(409, 'PHONE_ALREADY_REGISTERED', 'This phone number is already registered');
 
 const sessionRevoked = () => new ApiError(401, 'SESSION_REVOKED', 'Session revoked');
 const invalidToken = () => new ApiError(401, 'INVALID_TOKEN', 'Invalid token');
@@ -67,11 +71,7 @@ export class AuthService {
       });
     } catch (error) {
       if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') {
-        throw new ApiError(
-          409,
-          'PHONE_ALREADY_REGISTERED',
-          'This phone number is already registered',
-        );
+        throw phoneTaken();
       }
       throw error;
     }
@@ -174,19 +174,48 @@ export class AuthService {
     return toUserDto(user);
   }
 
+  /**
+   * Changes the login phone number, after checking the password. Not verified
+   * by SMS yet (like sign-up): the number is marked unverified again.
+   */
+  async changePhone(
+    userId: string,
+    input: { phone: string; currentPassword: string },
+  ): Promise<UserDto> {
+    const user = await this.verifyPassword(userId, input.currentPassword);
+    if (user.phone === input.phone) return toUserDto(user);
+    try {
+      const updated = await this.deps.prisma.user.update({
+        where: { id: userId },
+        data: { phone: input.phone, phoneVerifiedAt: null },
+      });
+      return toUserDto(updated);
+    } catch (error) {
+      if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') {
+        throw phoneTaken();
+      }
+      throw error;
+    }
+  }
+
+  private async verifyPassword(userId: string, password: string): Promise<User> {
+    const user = await this.deps.prisma.user.findUniqueOrThrow({ where: { id: userId } });
+    const valid = user.passwordHash
+      ? await this.deps.hasher.verify(user.passwordHash, password)
+      : false;
+    if (!valid) {
+      throw new ApiError(422, 'INVALID_CREDENTIALS', 'The current password is incorrect');
+    }
+    return user;
+  }
+
   /** Changes the password and signs out every other device. */
   async changePassword(
     auth: AccessTokenClaims,
     input: { currentPassword: string; newPassword: string },
   ): Promise<void> {
     const { prisma, hasher, clock } = this.deps;
-    const user = await prisma.user.findUniqueOrThrow({ where: { id: auth.userId } });
-    const valid = user.passwordHash
-      ? await hasher.verify(user.passwordHash, input.currentPassword)
-      : false;
-    if (!valid) {
-      throw new ApiError(422, 'INVALID_CREDENTIALS', 'The current password is incorrect');
-    }
+    const user = await this.verifyPassword(auth.userId, input.currentPassword);
     const passwordHash = await hasher.hash(input.newPassword);
     await prisma.$transaction([
       prisma.user.update({ where: { id: user.id }, data: { passwordHash } }),

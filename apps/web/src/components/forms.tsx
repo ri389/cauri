@@ -14,8 +14,8 @@ import {
 } from 'react';
 import type { ActionState, FormAction } from '@/lib/action-state';
 import { DaysRange, PendingContext, SubmitButton } from './client';
-import { ArrowDownIcon, ArrowUpIcon, CloseIcon, LockIcon, PencilIcon } from './icons';
-import { FieldError, FormError } from './ui';
+import { ArrowDownIcon, ArrowUpIcon, CameraIcon, CloseIcon, LockIcon, PencilIcon } from './icons';
+import { Avatar, FieldError, FormError } from './ui';
 
 const INITIAL: ActionState = {};
 
@@ -651,12 +651,67 @@ export function EditableField({
   );
 }
 
+/** The phone number, with a pencil opening the dialog that changes it (password required). */
+export function PhoneField({ phone, action }: { phone: string; action: FormAction }) {
+  const dialog = useDialog();
+  return (
+    <div className="flex items-center gap-3 py-3">
+      <div className="flex min-w-0 grow flex-col">
+        <span className="label">Téléphone</span>
+        <span className="text-[17px] font-medium tabular-nums">{phone}</span>
+        <span className="label">Votre numéro sert à vous connecter.</span>
+      </div>
+      <button
+        type="button"
+        className="btn btn-neutral min-h-11 px-2.5"
+        aria-label="Modifier : téléphone"
+        onClick={dialog.open}
+      >
+        <PencilIcon size={20} />
+      </button>
+      <Dialog dialogRef={dialog.ref} title="Modifier mon numéro">
+        <DialogForm key={dialog.session} action={action} onDone={dialog.close}>
+          {(fields) => (
+            <>
+              <TextField
+                label="Nouveau numéro"
+                name="phone"
+                type="tel"
+                inputMode="tel"
+                autoComplete="tel"
+                placeholder="01 97 00 00 01"
+                hint="Vous vous connecterez désormais avec ce numéro."
+                error={fields.phone}
+                autoFocus
+                required
+              />
+              <TextField
+                label="Mot de passe actuel"
+                name="currentPassword"
+                type="password"
+                autoComplete="current-password"
+                error={fields.currentPassword}
+                required
+              />
+              <SubmitButton pendingLabel="Enregistrement…">Changer de numéro</SubmitButton>
+            </>
+          )}
+        </DialogForm>
+      </Dialog>
+    </div>
+  );
+}
+
 /** "Changer mon mot de passe": current password, new one, then confirmation. */
 export function ChangePasswordButton({ action }: { action: FormAction }) {
   const dialog = useDialog();
   return (
     <>
-      <button type="button" className="btn btn-secondary w-full" onClick={dialog.open}>
+      <button
+        type="button"
+        className="btn btn-secondary w-full max-lg:bg-brand-soft"
+        onClick={dialog.open}
+      >
         <LockIcon size={20} />
         Changer mon mot de passe
       </button>
@@ -697,6 +752,173 @@ export function ChangePasswordButton({ action }: { action: FormAction }) {
             </>
           )}
         </DialogForm>
+      </Dialog>
+    </>
+  );
+}
+
+/** Longest side sent to the server: enough for a 256 px avatar, light on mobile data. */
+const UPLOAD_MAX_SIDE = 1024;
+
+/**
+ * Decodes the chosen picture (upright, whatever the EXIF orientation), and
+ * re-encodes it as a JPEG of at most {@link UPLOAD_MAX_SIDE} pixels. Phones
+ * produce 3–8 MB photos; this sends a few hundred kilobytes instead.
+ */
+async function downscale(file: File): Promise<Blob> {
+  const bitmap = await createImageBitmap(file, { imageOrientation: 'from-image' });
+  const scale = Math.min(1, UPLOAD_MAX_SIDE / Math.max(bitmap.width, bitmap.height));
+  const canvas = document.createElement('canvas');
+  canvas.width = Math.round(bitmap.width * scale);
+  canvas.height = Math.round(bitmap.height * scale);
+  canvas.getContext('2d')?.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+  bitmap.close();
+  return new Promise((resolve, reject) => {
+    canvas.toBlob(
+      (blob) => {
+        if (blob) resolve(blob);
+        else reject(new Error('Encoding failed'));
+      },
+      'image/jpeg',
+      0.88,
+    );
+  });
+}
+
+const UNREADABLE_PHOTO = 'Cette image est illisible. Choisissez une autre photo.';
+
+function PhotoForm({
+  name,
+  src,
+  uploadAction,
+  removeAction,
+  onDone,
+}: {
+  name: string;
+  src: string | null;
+  uploadAction: FormAction;
+  removeAction: FormAction;
+  onDone: () => void;
+}) {
+  const [state, formAction, pending] = useActionState(uploadAction, INITIAL);
+  const remove = useActionForm(removeAction, 'Retirer votre photo de profil ?');
+  const [photo, setPhoto] = useState<{ blob: Blob; url: string } | null>(null);
+  const [readError, setReadError] = useState<string | null>(null);
+  const inputId = useId();
+
+  useEffect(() => {
+    if (state.ok || remove.state.ok) onDone();
+  }, [state, remove.state, onDone]);
+
+  // Free the preview when it is replaced or the dialog closes.
+  useEffect(() => {
+    if (!photo) return;
+    return () => {
+      URL.revokeObjectURL(photo.url);
+    };
+  }, [photo]);
+
+  const shown = photo?.url ?? src;
+  const error = readError ?? state.error ?? remove.state.error;
+
+  return (
+    <div className="flex flex-col gap-4">
+      <FormError message={error ?? undefined} />
+      <div className="flex justify-center">
+        {shown ? (
+          // A local preview (blob URL): next/image does not apply.
+          // eslint-disable-next-line @next/next/no-img-element
+          <img src={shown} alt="" className="avatar size-40 object-cover" />
+        ) : (
+          <Avatar name={name} me size={160} />
+        )}
+      </div>
+      <form
+        className="flex flex-col gap-2"
+        onSubmit={(event) => {
+          event.preventDefault();
+          if (!photo) return;
+          const data = new FormData();
+          data.set('photo', new File([photo.blob], 'photo.jpg', { type: 'image/jpeg' }));
+          startTransition(() => {
+            formAction(data);
+          });
+        }}
+      >
+        <input
+          id={inputId}
+          type="file"
+          accept="image/jpeg,image/png,image/webp,image/heic,image/heif"
+          className="sr-only"
+          onChange={async (event) => {
+            const file = event.target.files?.[0];
+            event.target.value = '';
+            if (!file) return;
+            try {
+              const blob = await downscale(file);
+              setReadError(null);
+              setPhoto({ blob, url: URL.createObjectURL(blob) });
+            } catch {
+              setReadError(UNREADABLE_PHOTO);
+            }
+          }}
+        />
+        <label htmlFor={inputId} className="btn btn-secondary">
+          <CameraIcon size={20} />
+          {shown ? 'Choisir une autre photo' : 'Choisir une photo'}
+        </label>
+        {photo && (
+          <PendingContext value={pending}>
+            <SubmitButton pendingLabel="Envoi…">Enregistrer cette photo</SubmitButton>
+          </PendingContext>
+        )}
+      </form>
+      {src && !photo && (
+        <Form form={remove} className="flex flex-col">
+          <SubmitButton className="btn btn-danger" pendingLabel="Suppression…">
+            Retirer la photo
+          </SubmitButton>
+        </Form>
+      )}
+    </div>
+  );
+}
+
+/** The profile picture, with a camera badge that opens the photo dialog. */
+export function AvatarEditor({
+  name,
+  src,
+  uploadAction,
+  removeAction,
+}: {
+  name: string;
+  src: string | null;
+  uploadAction: FormAction;
+  removeAction: FormAction;
+}) {
+  const dialog = useDialog();
+  return (
+    <>
+      <button
+        type="button"
+        className="relative shrink-0 cursor-pointer rounded-full border-0 bg-transparent p-0"
+        aria-label={src ? 'Changer la photo de profil' : 'Ajouter une photo de profil'}
+        onClick={dialog.open}
+      >
+        <Avatar name={name} me size={72} src={src} />
+        <span className="absolute -right-0.5 -bottom-0.5 flex size-7 items-center justify-center rounded-full border-2 border-white bg-brand text-white">
+          <CameraIcon size={15} />
+        </span>
+      </button>
+      <Dialog dialogRef={dialog.ref} title="Photo de profil">
+        <PhotoForm
+          key={dialog.session}
+          name={name}
+          src={src}
+          uploadAction={uploadAction}
+          removeAction={removeAction}
+          onDone={dialog.close}
+        />
       </Dialog>
     </>
   );
