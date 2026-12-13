@@ -58,7 +58,7 @@ function MemberRows({
               canRemove && (
                 <ActionForm
                   action={removeMember.bind(null, tontine.id, member.membershipId)}
-                  confirm={`Retirer ${member.displayName} de la tontine ?`}
+                  confirm={`Retirer ${member.displayName} de la tontine ? Cette personne ne fera plus partie des membres.`}
                   className="flex"
                 >
                   <SubmitButton className="btn btn-danger min-h-10 px-3 text-sm" pendingLabel="…">
@@ -88,7 +88,7 @@ async function InvitationCard({ tontine }: { tontine: Tontine }) {
     );
   }
   const url = `${env().PUBLIC_URL}/rejoindre/${invitation.code}`;
-  const message = `Rejoins ma tontine « ${tontine.name} » sur Cauri (${formatFcfa(tontine.contributionAmount)} par tour) : ${url}`;
+  const message = `Rejoins ma tontine « ${tontine.name} » sur Cauri (${formatFcfa(tontine.contributionAmount)} par tour) :\n${url}`;
   return (
     <section className="card">
       <h2 className="title text-lg">Inviter les membres</h2>
@@ -206,7 +206,7 @@ export async function Preparation({ tontine }: { tontine: Tontine }) {
   }
 
   return (
-    <div className="grid gap-4 lg:grid-cols-2 lg:items-start">
+    <div className="grid grid-cols-1 gap-4 lg:grid-cols-2 lg:items-start">
       <div className="flex flex-col gap-4">
         {!organizer && (
           <Notice tone="wait" title="La tontine n’a pas encore démarré">
@@ -241,7 +241,7 @@ export async function Preparation({ tontine }: { tontine: Tontine }) {
           {!organizer && draft && (
             <ActionForm
               action={leaveTontine.bind(null, tontine.id)}
-              confirm="Quitter cette tontine ?"
+              confirm="Quitter cette tontine ? Vous ne ferez plus partie de ses membres."
             >
               <SubmitButton className="btn btn-danger">Quitter la tontine</SubmitButton>
             </ActionForm>
@@ -272,7 +272,7 @@ export async function Preparation({ tontine }: { tontine: Tontine }) {
 
           <ActionForm
             action={cancelTontine.bind(null, tontine.id)}
-            confirm="Annuler définitivement cette tontine ?"
+            confirm="Annuler définitivement cette tontine ? Elle ne pourra plus démarrer. Cette action est définitive."
           >
             <SubmitButton className="btn btn-danger">Annuler la tontine</SubmitButton>
           </ActionForm>

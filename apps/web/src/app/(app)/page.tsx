@@ -39,7 +39,7 @@ export default async function HomePage() {
           <h2 id="a-payer" className="title text-lg">
             À payer
           </h2>
-          <div className="grid gap-3 md:grid-cols-2">
+          <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
             {dues.map((due) => {
               const badge = contributionBadge(due.displayStatus);
               const days = daysUntil(due.dueDate);
@@ -105,7 +105,7 @@ export default async function HomePage() {
             Créez votre tontine, ou ouvrez le lien d’invitation reçu sur WhatsApp.
           </EmptyState>
         ) : (
-          <div className="grid gap-3 md:grid-cols-2">
+          <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
             {tontines.map((tontine) => {
               const badge = tontineBadge(tontine.status);
               return (

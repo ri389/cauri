@@ -134,3 +134,11 @@
     @apply animate-pulse rounded-md bg-sunken;
   }
 }
+
+/* Scrolls sideways (tab bars) without showing a scrollbar. */
+@utility no-scrollbar {
+  scrollbar-width: none;
+  &::-webkit-scrollbar {
+    display: none;
+  }
+}

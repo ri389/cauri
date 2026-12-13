@@ -43,7 +43,7 @@ export default async function ReviewPage({ params }: { params: Promise<{ id: str
     .filter((c) => c.displayStatus === 'PENDING' || c.displayStatus === 'LATE');
 
   return (
-    <div className="grid gap-4 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)] lg:items-start">
+    <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)] lg:items-start">
       <section aria-labelledby="a-valider" className="flex flex-col gap-3">
         <h2 id="a-valider" className="title text-lg">
           Déclarations à vérifier

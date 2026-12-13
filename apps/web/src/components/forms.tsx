@@ -48,16 +48,112 @@ const INITIAL: ActionState = {};
  */
 function useActionForm(action: FormAction, confirm?: string) {
   const [state, formAction, pending] = useActionState(action, INITIAL);
-  const onSubmit = (event: React.SubmitEvent<HTMLFormElement>) => {
-    event.preventDefault();
-    if (confirm && !window.confirm(confirm)) return;
-    const { submitter } = event.nativeEvent;
-    const data = new FormData(event.currentTarget, submitter);
+  // A submission waiting for the person to confirm it in the site's dialog.
+  const [asking, setAsking] = useState<{ data: FormData; label: string; danger: boolean } | null>(
+    null,
+  );
+  const send = (data: FormData) => {
     startTransition(() => {
       formAction(data);
     });
   };
-  return { state, pending, props: { action: formAction, onSubmit } };
+  const onSubmit = (event: React.SubmitEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    const { submitter } = event.nativeEvent;
+    const data = new FormData(event.currentTarget, submitter);
+    if (confirm === undefined) {
+      send(data);
+      return;
+    }
+    // The dialog's button repeats the action's own words ("Retirer", "Démarrer la tontine").
+    const words = submitter?.textContent.trim() ?? '';
+    setAsking({
+      data,
+      label: words === '' ? 'Confirmer' : words,
+      danger: submitter?.classList.contains('btn-danger') ?? false,
+    });
+  };
+  const confirmation =
+    confirm === undefined
+      ? undefined
+      : {
+          message: confirm,
+          asking,
+          accept: () => {
+            if (asking) send(asking.data);
+            setAsking(null);
+          },
+          dismiss: () => {
+            setAsking(null);
+          },
+        };
+  return { state, pending, confirmation, props: { action: formAction, onSubmit } };
+}
+
+/**
+ * Asks before an action that cannot be undone, in the site's style (not the
+ * browser's alert). The message is "Question ? Details.": the question is the
+ * title, the rest explains.
+ */
+function ConfirmPopup({
+  confirmation,
+}: {
+  confirmation: NonNullable<ReturnType<typeof useActionForm>['confirmation']>;
+}) {
+  const dialog = useRef<HTMLDialogElement>(null);
+  const titleId = useId();
+  const { message, asking, accept, dismiss } = confirmation;
+  const cut = message.indexOf('?');
+  const title = cut < 0 ? message : message.slice(0, cut + 1);
+  const details = cut < 0 ? '' : message.slice(cut + 1).trim();
+  const danger = asking?.danger ?? false;
+
+  useEffect(() => {
+    const element = dialog.current;
+    if (!element) return;
+    if (asking && !element.open) element.showModal();
+    if (!asking && element.open) element.close();
+  }, [asking]);
+
+  return (
+    <dialog
+      ref={dialog}
+      aria-labelledby={titleId}
+      onClose={dismiss}
+      className="mx-auto mt-auto mb-0 w-full max-w-none rounded-t-2xl border-0 bg-white p-0 text-ink shadow-xl backdrop:bg-ink/50 sm:m-auto sm:max-w-[420px] sm:rounded-2xl"
+    >
+      {asking && (
+        <div className="flex flex-col gap-4 p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))]">
+          <div className="flex items-start gap-3">
+            <span
+              className={`flex size-11 flex-none items-center justify-center rounded-full ${danger ? 'bg-late-soft text-late' : 'bg-brand-soft text-brand'}`}
+            >
+              <AlertIcon size={22} />
+            </span>
+            <div className="flex flex-col gap-1 pt-1.5">
+              <h2 id={titleId} className="title text-lg">
+                {title}
+              </h2>
+              {details !== '' && <p className="m-0 text-ink-soft">{details}</p>}
+            </div>
+          </div>
+          <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+            <button type="button" className="btn btn-secondary sm:min-w-28" onClick={dismiss}>
+              Retour
+            </button>
+            <button
+              type="button"
+              className={`btn ${danger ? 'btn-danger-solid' : 'btn-primary'} sm:min-w-28`}
+              onClick={accept}
+              autoFocus
+            >
+              {asking.label}
+            </button>
+          </div>
+        </div>
+      )}
+    </dialog>
+  );
 }
 
 /** The label a person sees for a field, found from its name in the form. */
@@ -180,6 +276,7 @@ function Form({
     <form ref={ref} {...form.props} className={className} noValidate={noValidate}>
       <PendingContext value={form.pending}>{children}</PendingContext>
       {errorPopup && <ErrorPopup state={form.state} formRef={ref} />}
+      {form.confirmation && <ConfirmPopup confirmation={form.confirmation} />}
     </form>
   );
 }
@@ -383,7 +480,7 @@ export function AuthForm({
       <FormError message={state.error} />
       <input type="hidden" name="suivant" value={next} />
       {mode === 'register' && (
-        <div className="grid gap-4 sm:grid-cols-2">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <TextField
             label="Nom"
             name="lastName"

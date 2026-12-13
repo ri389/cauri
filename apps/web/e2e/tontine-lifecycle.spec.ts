@@ -26,8 +26,10 @@ async function register(page: Page, name: string, phone: string) {
 async function newPage(browser: Browser): Promise<Page> {
   const context = await browser.newContext();
   const page = await context.newPage();
-  // Irreversible actions ask for confirmation: accept them.
-  page.on('dialog', (dialog) => void dialog.accept());
+  // Confirmations are the site's own dialogs: a browser alert is a bug.
+  page.on('dialog', () => {
+    throw new Error('Unexpected browser dialog');
+  });
   return page;
 }
 
@@ -114,6 +116,14 @@ test('a tontine from creation to the first payout', async ({ browser }) => {
   await organizer.getByRole('button', { name: 'Enregistrer cet ordre' }).click();
   await expectToast(organizer, 'Ordre de passage enregistré');
   await organizer.getByRole('button', { name: 'Démarrer la tontine' }).click();
+  // The site asks first; "Retour" leaves everything as it was.
+  const confirmStart = organizer.getByRole('dialog', { name: 'Démarrer la tontine ?' });
+  await expect(confirmStart).toContainText('seront définitifs');
+  await confirmStart.getByRole('button', { name: 'Retour' }).click();
+  await expect(confirmStart).toBeHidden();
+  await organizer.getByRole('button', { name: 'Démarrer la tontine' }).click();
+  await organizer.screenshot({ path: 'test-results/confirmation.png' });
+  await confirmStart.getByRole('button', { name: 'Démarrer la tontine' }).click();
   await expectToast(organizer, 'La tontine a démarré');
   await expect(organizer.getByRole('heading', { name: 'Tour 1 sur 2' })).toBeVisible();
 

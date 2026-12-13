@@ -12,7 +12,7 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
   const myPhoto = avatarPath(me.id, me.avatarUpdatedAt);
   return (
     <div className="min-h-dvh lg:flex">
-      <aside className="sticky top-0 hidden h-dvh w-[272px] shrink-0 flex-col gap-6 overflow-y-auto border-r border-line bg-white px-4 py-6 lg:flex">
+      <aside className="sticky top-0 hidden h-dvh w-[272px] shrink-0 flex-col gap-6 no-scrollbar overflow-y-auto border-r border-line bg-white px-4 py-6 lg:flex">
         <Link href="/" className="flex items-center gap-2.5 px-2 text-ink! no-underline">
           <CauriMark />
           <span className="text-xl font-extrabold tracking-tight">Cauri</span>

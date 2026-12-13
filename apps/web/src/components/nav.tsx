@@ -102,7 +102,7 @@ export function TontineTabs({
     <nav
       ref={navRef}
       aria-label="Sections de la tontine"
-      className="-mx-4 overflow-x-auto px-4 lg:mx-0 lg:px-0"
+      className="no-scrollbar -mx-4 overflow-x-auto px-4 lg:mx-0 lg:px-0"
     >
       <ul className="m-0 flex min-w-max list-none gap-1 border-b border-line p-0">
         {tabs.map((tab) => {

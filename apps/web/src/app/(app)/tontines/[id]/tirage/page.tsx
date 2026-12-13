@@ -14,7 +14,7 @@ export default async function DrawPage({ params }: { params: Promise<{ id: strin
   const draw = await getDraw(id);
 
   return (
-    <div className="grid gap-4 lg:grid-cols-2 lg:items-start">
+    <div className="grid grid-cols-1 gap-4 lg:grid-cols-2 lg:items-start">
       <section className="card gap-3">
         <div className="flex items-center gap-2">
           <DiceIcon size={22} className="text-brand" />
