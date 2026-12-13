@@ -44,16 +44,29 @@ export const passwordSchema = z
     description: `${PASSWORD_MIN_LENGTH} to ${PASSWORD_MAX_LENGTH} characters, with an uppercase letter, a lowercase letter and a digit`,
   });
 
-export const displayNameSchema = displayTextSchema(2, 60).meta({
-  description: 'Name shown to the other members',
-  example: 'Akossiwa Dossou',
+/** First name(s), as written by the person ("Rachidatou Ayélé"). */
+export const firstNameSchema = displayTextSchema(1, 60).meta({
+  description: 'First name(s)',
+  example: 'Rachidatou Ayélé',
 });
+
+export const lastNameSchema = displayTextSchema(1, 60).meta({
+  description: 'Last name',
+  example: 'Sanni',
+});
+
+/** The name the other members see: first name(s) then last name. */
+export function fullName(firstName: string, lastName: string): string {
+  // Accounts migrated from a single-word name have an empty last name.
+  return [firstName, lastName].filter((part) => part !== '').join(' ');
+}
 
 export const registerBodySchema = z
   .object({
     phone: phoneSchema,
     password: passwordSchema,
-    displayName: displayNameSchema,
+    firstName: firstNameSchema,
+    lastName: lastNameSchema,
     clientType: z.enum(CLIENT_TYPES).default('WEB'),
   })
   .meta({ id: 'RegisterBody' });
@@ -94,14 +107,19 @@ export const changePhoneBodySchema = z
 export type ChangePhoneBody = z.input<typeof changePhoneBodySchema>;
 
 export const updateMeBodySchema = z
-  .object({ displayName: displayNameSchema })
+  .object({ firstName: firstNameSchema, lastName: lastNameSchema })
+  .partial()
+  .refine((body) => Object.keys(body).length > 0, { error: 'At least one field must be provided' })
   .meta({ id: 'UpdateMeBody' });
-export type UpdateMeBody = z.infer<typeof updateMeBodySchema>;
+export type UpdateMeBody = z.input<typeof updateMeBodySchema>;
 
 export const userSchema = z
   .object({
     id: idSchema,
     phone: z.string(),
+    firstName: z.string(),
+    lastName: z.string(),
+    /** First name(s) then last name, as shown to the other members. */
     displayName: z.string(),
     phoneVerified: z.boolean(),
     /** Null without a profile photo; otherwise versions its URL. */

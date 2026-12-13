@@ -14,7 +14,7 @@ export default async function HomePage() {
 
   return (
     <>
-      <h1 className="title text-2xl">Bonjour, {firstName(me.displayName)}</h1>
+      <h1 className="title text-2xl">Bonjour, {firstName(me.firstName)}</h1>
 
       {dashboard.pendingReviews.map((review) => (
         <div

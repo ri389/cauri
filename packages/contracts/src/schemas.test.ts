@@ -1,6 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import { z } from 'zod';
-import { loginBodySchema, passwordSchema, registerBodySchema, unmetPasswordRules } from './auth.js';
+import {
+  fullName,
+  loginBodySchema,
+  passwordSchema,
+  registerBodySchema,
+  unmetPasswordRules,
+  updateMeBodySchema,
+} from './auth.js';
 import { tontineDashboardSchema } from './dashboard.js';
 import * as contracts from './index.js';
 import {
@@ -26,12 +33,14 @@ describe('registerBodySchema', () => {
       registerBodySchema.parse({
         phone: '01 97 00 00 00',
         password: 'Motdepasse1',
-        displayName: '  Akossiwa   Dossou ',
+        firstName: '  Akossiwa   Ayélé ',
+        lastName: ' Dossou',
       }),
     ).toEqual({
       phone: '+2290197000000',
       password: 'Motdepasse1',
-      displayName: 'Akossiwa Dossou',
+      firstName: 'Akossiwa Ayélé',
+      lastName: 'Dossou',
       clientType: 'WEB',
     });
   });
@@ -40,11 +49,11 @@ describe('registerBodySchema', () => {
     const result = registerBodySchema.safeParse({
       phone: '12',
       password: 'court',
-      displayName: 'A',
+      firstName: ' ',
     });
     expect(result.success).toBe(false);
     const paths = result.error?.issues.map((issue) => issue.path.join('.'));
-    expect(paths).toEqual(expect.arrayContaining(['phone', 'password', 'displayName']));
+    expect(paths).toEqual(expect.arrayContaining(['phone', 'password', 'firstName', 'lastName']));
   });
 
   it('requires 8 characters with an uppercase, a lowercase letter and a digit', () => {
@@ -60,6 +69,13 @@ describe('registerBodySchema', () => {
       'Password rule not met: digit',
     ]);
     expect(passwordSchema.safeParse(`Aa1${'x'.repeat(200)}`).success).toBe(false);
+  });
+
+  it('builds the full name, and updates one name at a time', () => {
+    expect(fullName('Rachidatou Ayélé', 'Sanni')).toBe('Rachidatou Ayélé Sanni');
+    expect(fullName('Bio', '')).toBe('Bio');
+    expect(updateMeBodySchema.parse({ lastName: ' Sanni ' })).toEqual({ lastName: 'Sanni' });
+    expect(updateMeBodySchema.safeParse({}).success).toBe(false);
   });
 
   it('accepts any non-empty password at login', () => {

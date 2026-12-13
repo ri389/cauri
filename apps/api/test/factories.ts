@@ -58,12 +58,17 @@ export function apiClient(ctx: TestContext, token: string | null): ApiClient {
   };
 }
 
-export async function signUp(ctx: TestContext, displayName = 'Membre'): Promise<TestUser> {
+/** Signs up a user; `displayName` is "first name(s) last name", split on the last space. */
+export async function signUp(ctx: TestContext, displayName = 'Membre Test'): Promise<TestUser> {
+  const cut = displayName.lastIndexOf(' ');
+  if (cut <= 0) throw new Error(`signUp needs a first and a last name: "${displayName}"`);
+  const firstName = displayName.slice(0, cut);
+  const lastName = displayName.slice(cut + 1);
   const phone = uniquePhone();
   const response = await ctx.app.inject({
     method: 'POST',
     url: '/api/v1/auth/register',
-    payload: { phone, password: 'Motdepasse-solide1', displayName },
+    payload: { phone, password: 'Motdepasse-solide1', firstName, lastName },
   });
   expect(response.statusCode).toBe(201);
   const { user, tokens } = authResponseSchema.parse(response.json());
@@ -145,7 +150,7 @@ export async function tontineWithMembers(
   memberCount: number,
   overrides: Partial<CreateTontineBody> = {},
 ) {
-  const organizer = await signUp(ctx, 'Organisatrice');
+  const organizer = await signUp(ctx, 'Organisatrice Sanni');
   const tontine = await createTontine(organizer, overrides);
   const code = await invite(organizer, tontine.id);
   const members: TestUser[] = [];

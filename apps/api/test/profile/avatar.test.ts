@@ -86,7 +86,7 @@ describe('profile photo', () => {
   it('is visible to the members of a shared tontine only', async () => {
     const { organizer, members } = await tontineWithMembers(ctx, 2);
     const member = members[0] as TestUser;
-    const stranger = await signUp(ctx, 'Inconnu');
+    const stranger = await signUp(ctx, 'Inconnu Test');
     await upload(member, await photo());
 
     expect((await download(organizer, member.userId)).statusCode).toBe(200);

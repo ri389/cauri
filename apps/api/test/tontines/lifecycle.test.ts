@@ -47,7 +47,7 @@ async function auditActions(tontineId: string) {
 
 describe('creating a tontine', () => {
   it('makes the creator its organizer and logs the creation', async () => {
-    const organizer = await signUp(ctx, 'Akossiwa');
+    const organizer = await signUp(ctx, 'Akossiwa Dossou');
     const tontine = await createTontine(organizer, { name: '  Tontine   Dantokpa ' });
     expect(tontine).toMatchObject({
       name: 'Tontine Dantokpa',
@@ -55,7 +55,7 @@ describe('creating a tontine', () => {
       memberCount: 1,
       potAmount: 10_000,
       gracePeriodDays: 0,
-      organizer: { userId: organizer.userId, displayName: 'Akossiwa' },
+      organizer: { userId: organizer.userId, displayName: 'Akossiwa Dossou' },
       myMembership: { role: 'ORGANIZER' },
     });
     const [created] = await auditOf(tontine.id);
@@ -118,7 +118,7 @@ describe('visibility', () => {
 
 describe('invitations', () => {
   it('lets someone preview the link without an account, then join', async () => {
-    const organizer = await signUp(ctx, 'Organisatrice');
+    const organizer = await signUp(ctx, 'Organisatrice Sanni');
     const tontine = await createTontine(organizer);
     const code = await invite(organizer, tontine.id);
     expect(code).toMatch(/^[A-Za-z0-9]{22}$/);
@@ -128,11 +128,11 @@ describe('invitations', () => {
     );
     expect(preview.tontine).toMatchObject({
       name: 'Tontine du marché',
-      organizerName: 'Organisatrice',
+      organizerName: 'Organisatrice Sanni',
       memberCount: 1,
     });
 
-    const member = await signUp(ctx, 'Bio');
+    const member = await signUp(ctx, 'Bio Guerra');
     const joined = await join(member, code);
     expect(joined).toMatchObject({ memberCount: 2, myMembership: { role: 'MEMBER' } });
     expect(await auditActions(tontine.id)).toEqual([
@@ -208,7 +208,7 @@ describe('members', () => {
     const list = memberListSchema.parse(
       expectStatus(await stayer.api.get(`/tontines/${tontine.id}/members`), 200),
     );
-    expect(list.items.map((m) => m.displayName)).toEqual(['Organisatrice', 'Membre 3']);
+    expect(list.items.map((m) => m.displayName)).toEqual(['Organisatrice Sanni', 'Membre 3']);
     expect((await leaver.api.get(`/tontines/${tontine.id}`)).statusCode).toBe(404);
   });
 

@@ -17,8 +17,11 @@ function isoDateIn(days: number): string {
   return date.toISOString().slice(0, 10);
 }
 
+/** `name` is "first name(s) last name": the last word goes in "Nom". */
 async function register(page: Page, name: string, phone: string) {
-  await page.getByLabel('Nom affiché').fill(name);
+  const cut = name.lastIndexOf(' ');
+  await page.getByLabel('Nom', { exact: true }).fill(name.slice(cut + 1));
+  await page.getByLabel('Prénom(s)').fill(name.slice(0, cut));
   await page.getByLabel('Numéro de téléphone').fill(phone);
   await page.getByLabel('Mot de passe', { exact: true }).fill(PASSWORD);
   await page.getByLabel('Confirmer le mot de passe').fill(PASSWORD);
@@ -128,7 +131,8 @@ test('the login page rejects a wrong password', async ({ page }) => {
 
 test('sign-up asks for the password twice', async ({ page }) => {
   await page.goto('/connexion?mode=inscription');
-  await page.getByLabel('Nom affiché').fill('Codjo Test');
+  await page.getByLabel('Nom', { exact: true }).fill('Test');
+  await page.getByLabel('Prénom(s)').fill('Codjo Mahougnon');
   await page.getByLabel('Numéro de téléphone').fill(randomPhone());
   // Each condition turns green as soon as it is met.
   const rule = (name: string) => page.getByRole('listitem').filter({ hasText: name });
@@ -147,7 +151,7 @@ test('sign-up asks for the password twice', async ({ page }) => {
   await page.getByRole('button', { name: 'Créer mon compte' }).click();
   await expect(page.getByText('Vérifiez les champs signalés.')).toBeVisible();
   // What was typed is kept: only the confirmation needs fixing.
-  await expect(page.getByLabel('Nom affiché')).toHaveValue('Codjo Test');
+  await expect(page.getByLabel('Prénom(s)')).toHaveValue('Codjo Mahougnon');
   await page.getByLabel('Confirmer le mot de passe').fill(PASSWORD);
   await expect(rule('Les mots de passe correspondent')).toHaveClass(/text-ok/);
   await page.screenshot({ path: 'test-results/inscription.png', fullPage: true });
@@ -167,13 +171,14 @@ test('the profile is edited through dialogs', async ({ page }) => {
 
   // Values are shown as text; the pencil opens a dialog with the field.
   await expect(page.getByRole('textbox')).toHaveCount(0);
-  await page.getByRole('button', { name: 'Modifier : prénom' }).click();
-  const nameDialog = page.getByRole('dialog', { name: 'Modifier prénom' });
-  await nameDialog.getByLabel('Prénom').fill('Kossiwa');
+  await expect(page.getByText('Adjovi', { exact: true })).toBeVisible();
+  await page.getByRole('button', { name: 'Modifier : prénom(s)' }).click();
+  const nameDialog = page.getByRole('dialog', { name: 'Modifier prénom(s)' });
+  await nameDialog.getByLabel('Prénom(s)').fill('Kossiwa Ayélé');
   await nameDialog.getByRole('button', { name: 'Enregistrer' }).click();
   await expectToast(page, 'Nom enregistré');
   await expect(nameDialog).toBeHidden();
-  await expect(page.getByRole('heading', { name: 'Kossiwa Adjovi' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Kossiwa Ayélé Adjovi' })).toBeVisible();
 
   // A profile photo: chosen, previewed, saved, then shown in the header.
   await page.getByRole('button', { name: 'Ajouter une photo de profil' }).click();

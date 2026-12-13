@@ -266,15 +266,24 @@ export function AuthForm({
       <FormError message={state.error} />
       <input type="hidden" name="suivant" value={next} />
       {mode === 'register' && (
-        <TextField
-          label="Nom affiché"
-          name="displayName"
-          autoComplete="name"
-          placeholder="Ex. : Rachidatou Sanni"
-          hint="C’est le nom que verront les autres membres."
-          error={fields.displayName}
-          required
-        />
+        <div className="grid gap-4 sm:grid-cols-2">
+          <TextField
+            label="Nom"
+            name="lastName"
+            autoComplete="family-name"
+            placeholder="Ex. : Sanni"
+            error={fields.lastName}
+            required
+          />
+          <TextField
+            label="Prénom(s)"
+            name="firstName"
+            autoComplete="given-name"
+            placeholder="Ex. : Rachidatou Ayélé"
+            error={fields.firstName}
+            required
+          />
+        </div>
       )}
       <TextField
         label="Numéro de téléphone"
@@ -735,7 +744,6 @@ export function EditableField({
   label,
   value,
   name,
-  hidden,
   action,
   autoComplete,
 }: {
@@ -743,8 +751,6 @@ export function EditableField({
   value: string;
   /** Form field name of the value. */
   name: string;
-  /** The other fields the action needs, sent unchanged. */
-  hidden: Readonly<Record<string, string>>;
   action: FormAction;
   autoComplete?: string;
 }) {
@@ -767,9 +773,6 @@ export function EditableField({
         <DialogForm key={dialog.session} action={action} onDone={dialog.close}>
           {(fields) => (
             <>
-              {Object.entries(hidden).map(([key, hiddenValue]) => (
-                <input key={key} type="hidden" name={key} value={hiddenValue} />
-              ))}
               <TextField
                 label={label}
                 name={name}

@@ -261,3 +261,8 @@ Les entrées ne sont jamais réécrites : si une décision change, une nouvelle 
 - **Décision** : un nouveau mot de passe (inscription, changement) compte au moins 8 caractères, dont une majuscule, une minuscule et un chiffre. Les règles sont définies une seule fois (`PASSWORD_RULES` dans `@cauri/contracts`) : l'API les applique, et le site les affiche sous le champ dès la première lettre tapée, en vert quand elles sont remplies et en rouge sinon. La confirmation indique simplement si les deux saisies correspondent.
 - **Connexion** : n'importe quel mot de passe est vérifié, sans rappeler les règles, pour ne rien révéler et ne pas bloquer les comptes créés avant cette règle.
 - **Affichage** : chaque champ mot de passe a un bouton œil pour afficher ou masquer la saisie.
+
+## D-032 — Nom et prénom(s) séparés
+
+- **Décision** : un compte a un nom (`last_name`) et un ou plusieurs prénoms (`first_name`), saisis séparément à l'inscription et modifiables un par un dans le profil. Le nom affiché aux autres membres (`display_name`, « Prénom(s) Nom ») est recalculé par l'API à chaque changement : les listes, le journal et les paiements continuent de l'utiliser tel quel.
+- **Comptes existants** : la migration prend le premier mot de l'ancien nom affiché comme prénom et le reste comme nom. Un compte qui n'avait qu'un mot garde un nom vide, à compléter depuis le profil.

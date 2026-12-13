@@ -1,4 +1,4 @@
-import type { ClientType, TokenPair, User as UserDto } from '@cauri/contracts';
+import { fullName, type ClientType, type TokenPair, type User as UserDto } from '@cauri/contracts';
 import type { PrismaClient } from '../../db/prisma.js';
 import { Prisma, type User } from '../../generated/prisma/client.js';
 import { ApiError } from '../../lib/api-error.js';
@@ -35,6 +35,8 @@ export function toUserDto(user: User): UserDto {
   return {
     id: user.id,
     phone: user.phone,
+    firstName: user.firstName,
+    lastName: user.lastName,
     displayName: user.displayName,
     phoneVerified: user.phoneVerifiedAt !== null,
     avatarUpdatedAt: user.avatarUpdatedAt?.toISOString() ?? null,
@@ -60,14 +62,26 @@ export class AuthService {
   constructor(private readonly deps: AuthDependencies) {}
 
   async register(
-    input: { phone: string; password: string; displayName: string; clientType: ClientType },
+    input: {
+      phone: string;
+      password: string;
+      firstName: string;
+      lastName: string;
+      clientType: ClientType;
+    },
     meta: SessionMeta,
   ): Promise<AuthResult> {
     const passwordHash = await this.deps.hasher.hash(input.password);
     let user: User;
     try {
       user = await this.deps.prisma.user.create({
-        data: { phone: input.phone, displayName: input.displayName, passwordHash },
+        data: {
+          phone: input.phone,
+          firstName: input.firstName,
+          lastName: input.lastName,
+          displayName: fullName(input.firstName, input.lastName),
+          passwordHash,
+        },
       });
     } catch (error) {
       if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') {
@@ -166,12 +180,21 @@ export class AuthService {
     return toUserDto(user);
   }
 
-  async updateProfile(userId: string, input: { displayName: string }): Promise<UserDto> {
-    const user = await this.deps.prisma.user.update({
-      where: { id: userId },
-      data: { displayName: input.displayName },
+  /** Updates the given names; the display name follows. */
+  async updateProfile(
+    userId: string,
+    input: { firstName?: string; lastName?: string },
+  ): Promise<UserDto> {
+    return this.deps.prisma.$transaction(async (tx) => {
+      const current = await tx.user.findUniqueOrThrow({ where: { id: userId } });
+      const firstName = input.firstName ?? current.firstName;
+      const lastName = input.lastName ?? current.lastName;
+      const user = await tx.user.update({
+        where: { id: userId },
+        data: { firstName, lastName, displayName: fullName(firstName, lastName) },
+      });
+      return toUserDto(user);
     });
-    return toUserDto(user);
   }
 
   /**

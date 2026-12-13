@@ -10,7 +10,7 @@
  */
 import { randomUUID } from 'node:crypto';
 import { existsSync } from 'node:fs';
-import { createTontineBodySchema, type CreateTontineBody } from '@cauri/contracts';
+import { createTontineBodySchema, fullName, type CreateTontineBody } from '@cauri/contracts';
 import { createPrismaClient } from '../src/db/prisma.js';
 import { fixedClock, today } from '../src/lib/clock.js';
 import { argon2Hasher } from '../src/modules/auth/passwords.js';
@@ -24,13 +24,13 @@ if (existsSync(rootEnv)) process.loadEnvFile(rootEnv);
 export const DEMO_PASSWORD = 'demo-cauri-2026';
 
 const DEMO_USERS = [
-  { key: 'akossiwa', phone: '+2290197000001', displayName: 'Akossiwa Agbodjan' },
-  { key: 'bio', phone: '+2290197000002', displayName: 'Bio Gounou' },
-  { key: 'chabi', phone: '+2290197000003', displayName: 'Chabi Orou' },
-  { key: 'dossou', phone: '+2290197000004', displayName: 'Dossou Hounkpatin' },
-  { key: 'edwige', phone: '+2290197000005', displayName: 'Edwige Ahouansou' },
-  { key: 'fifame', phone: '+2290197000006', displayName: 'Fifamè Zinsou' },
-  { key: 'gildas', phone: '+2290197000007', displayName: 'Gildas Kpadonou' },
+  { key: 'akossiwa', phone: '+2290197000001', firstName: 'Akossiwa', lastName: 'Agbodjan' },
+  { key: 'bio', phone: '+2290197000002', firstName: 'Bio', lastName: 'Gounou' },
+  { key: 'chabi', phone: '+2290197000003', firstName: 'Chabi', lastName: 'Orou' },
+  { key: 'dossou', phone: '+2290197000004', firstName: 'Dossou', lastName: 'Hounkpatin' },
+  { key: 'edwige', phone: '+2290197000005', firstName: 'Edwige', lastName: 'Ahouansou' },
+  { key: 'fifame', phone: '+2290197000006', firstName: 'Fifamè', lastName: 'Zinsou' },
+  { key: 'gildas', phone: '+2290197000007', firstName: 'Gildas', lastName: 'Kpadonou' },
 ] as const;
 type DemoUser = (typeof DEMO_USERS)[number]['key'];
 
@@ -63,7 +63,9 @@ async function createUsers(): Promise<Record<DemoUser, string>> {
     const created = await prisma.user.create({
       data: {
         phone: user.phone,
-        displayName: user.displayName,
+        firstName: user.firstName,
+        lastName: user.lastName,
+        displayName: fullName(user.firstName, user.lastName),
         passwordHash,
         createdAt: new Date(realNow.getTime() - 120 * DAY_MS),
       },

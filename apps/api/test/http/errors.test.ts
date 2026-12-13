@@ -41,7 +41,7 @@ beforeAll(async () => {
   ctx.app.get('/test/prisma-not-found', async () => {
     await ctx.prisma.user.update({
       where: { id: '00000000-0000-7000-8000-000000000000' },
-      data: { displayName: 'x' },
+      data: { firstName: 'x' },
     });
     return {};
   });

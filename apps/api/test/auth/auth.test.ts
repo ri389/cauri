@@ -27,7 +27,13 @@ async function register(overrides: Record<string, unknown> = {}) {
   const response = await ctx.app.inject({
     method: 'POST',
     url: '/api/v1/auth/register',
-    payload: { phone, password: PASSWORD, displayName: 'Akossiwa Dossou', ...overrides },
+    payload: {
+      phone,
+      password: PASSWORD,
+      firstName: 'Akossiwa',
+      lastName: 'Dossou',
+      ...overrides,
+    },
   });
   return { phone, response };
 }
@@ -58,12 +64,18 @@ const login = (phone: string, password = PASSWORD, extra: Record<string, unknown
 describe('registration', () => {
   it('creates an account, normalizes the phone and opens a session', async () => {
     const local = `01${uniquePhone().slice(-8)}`;
-    const { response } = await register({ phone: local, displayName: '  Bio   Guerra ' });
+    const { response } = await register({
+      phone: local,
+      firstName: '  Bio   Yarou ',
+      lastName: ' Guerra',
+    });
     expect(response.statusCode).toBe(201);
     const body = authResponseSchema.parse(response.json());
     expect(body.user).toMatchObject({
       phone: `+229${local}`,
-      displayName: 'Bio Guerra',
+      firstName: 'Bio Yarou',
+      lastName: 'Guerra',
+      displayName: 'Bio Yarou Guerra',
       phoneVerified: false,
     });
     expect(body.tokens.accessTokenExpiresAt).toBe('2026-12-12T09:15:00.000Z');
@@ -92,11 +104,11 @@ describe('registration', () => {
   });
 
   it('reports invalid fields', async () => {
-    const { response } = await register({ phone: '123', password: 'court', displayName: 'A' });
+    const { response } = await register({ phone: '123', password: 'court', lastName: ' ' });
     expect(response.statusCode).toBe(400);
     const paths = response.json<{ errors: { path: string }[] }>().errors.map((e) => e.path);
     // A weak password breaks several rules, each reported on the same field.
-    expect([...new Set(paths)].sort()).toEqual(['body.displayName', 'body.password', 'body.phone']);
+    expect([...new Set(paths)].sort()).toEqual(['body.lastName', 'body.password', 'body.phone']);
   });
 
   it('refuses a password without an uppercase letter, a lowercase letter and a digit', async () => {
@@ -255,13 +267,21 @@ describe('profile and password', () => {
   const authed = (method: 'PATCH' | 'POST', url: string, token: string, payload: object) =>
     ctx.app.inject({ method, url, payload, headers: { authorization: `Bearer ${token}` } });
 
-  it('updates the display name', async () => {
+  it('updates one name at a time, and the display name follows', async () => {
     const { tokens } = await registered();
-    const response = await authed('PATCH', '/api/v1/me', tokens.accessToken, {
-      displayName: ' Chantal  Hounsou ',
+    const first = await authed('PATCH', '/api/v1/me', tokens.accessToken, {
+      firstName: ' Chantal  Ayélé ',
     });
-    expect(response.statusCode).toBe(200);
-    expect(response.json()).toMatchObject({ displayName: 'Chantal Hounsou' });
+    expect(first.statusCode).toBe(200);
+    expect(first.json()).toMatchObject({
+      firstName: 'Chantal Ayélé',
+      lastName: 'Dossou',
+      displayName: 'Chantal Ayélé Dossou',
+    });
+    const last = await authed('PATCH', '/api/v1/me', tokens.accessToken, { lastName: 'Hounsou' });
+    expect(last.json()).toMatchObject({ displayName: 'Chantal Ayélé Hounsou' });
+    const empty = await authed('PATCH', '/api/v1/me', tokens.accessToken, {});
+    expect(empty.statusCode).toBe(400);
   });
 
   it('refuses a wrong current password', async () => {

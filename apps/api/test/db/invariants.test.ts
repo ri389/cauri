@@ -24,7 +24,13 @@ afterAll(async () => {
 
 async function createActiveRound() {
   const user = await ctx.prisma.user.create({
-    data: { phone: uniquePhone(), displayName: 'Akossiwa', passwordHash: 'x' },
+    data: {
+      phone: uniquePhone(),
+      firstName: 'Akossiwa',
+      lastName: 'Dossou',
+      displayName: 'Akossiwa Dossou',
+      passwordHash: 'x',
+    },
   });
   const tontine = await ctx.prisma.tontine.create({
     data: {

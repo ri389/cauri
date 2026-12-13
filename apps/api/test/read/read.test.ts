@@ -333,7 +333,7 @@ describe('audit log', () => {
       seq: 7,
       action: 'TONTINE_STARTED',
       entityType: 'Tontine',
-      actor: { displayName: 'Organisatrice' },
+      actor: { displayName: 'Organisatrice Sanni' },
     });
   });
 

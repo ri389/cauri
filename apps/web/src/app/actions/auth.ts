@@ -16,7 +16,6 @@ import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 import { api } from '@/lib/api';
 import { attempt, formText, parseForm, type ActionState } from '@/lib/actions';
-import { joinName } from '@/lib/format';
 import { safeNextPath } from '@/lib/paths';
 import { clearSession, flash, refreshTokenOf, saveSession } from '@/lib/session';
 
@@ -43,7 +42,8 @@ export async function register(_state: ActionState, form: FormData): Promise<Act
   const input = parseForm(registerBodySchema, {
     phone: formText(form, 'phone'),
     password: formText(form, 'password'),
-    displayName: formText(form, 'displayName'),
+    firstName: formText(form, 'firstName'),
+    lastName: formText(form, 'lastName'),
     clientType: 'WEB',
   });
   if (!input.ok) return input.state;
@@ -61,7 +61,7 @@ export async function register(_state: ActionState, form: FormData): Promise<Act
       auth: false,
     });
     await saveSession(tokens);
-    await flash(`Bienvenue, ${user.displayName} !`);
+    await flash(`Bienvenue, ${user.firstName} !`);
     redirect(safeNextPath(formText(form, 'suivant')));
   });
 }
@@ -79,17 +79,12 @@ export async function logout(): Promise<void> {
 }
 
 export async function updateProfile(_state: ActionState, form: FormData): Promise<ActionState> {
-  const firstName = formText(form, 'firstName').trim();
-  const lastName = formText(form, 'lastName').trim();
-  // The last name may be empty: some accounts were created with a single name.
-  if (firstName === '') {
-    return {
-      error: 'Vérifiez les champs signalés.',
-      fields: { firstName: 'Entrez votre prénom.' },
-    };
+  // Each dialog edits one name: send only the field the form holds.
+  const body: Record<string, string> = {};
+  for (const key of ['firstName', 'lastName'] as const) {
+    if (form.has(key)) body[key] = formText(form, key);
   }
-
-  const input = parseForm(updateMeBodySchema, { displayName: joinName(firstName, lastName) });
+  const input = parseForm(updateMeBodySchema, body);
   if (!input.ok) return input.state;
   return attempt(async () => {
     await api('/me', { method: 'PATCH', body: input.data, schema: userSchema });
