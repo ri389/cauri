@@ -23,6 +23,7 @@ import {
   memberInclude,
   sortMembers,
   tontineInclude,
+  toFrequency,
   toInvitationDto,
   toMemberDto,
   toTontineDto,
@@ -163,7 +164,7 @@ export class MembershipService {
       tontine: {
         name: tontine.name,
         contributionAmount: tontine.contributionAmount,
-        frequency: tontine.frequency,
+        frequency: toFrequency(tontine),
         startDate: toCalendarDate(tontine.startDate),
         memberCount: tontine._count.memberships,
         organizerName: tontine.organizer.displayName,

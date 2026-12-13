@@ -1,4 +1,5 @@
 import { randomBytes } from 'node:crypto';
+import { isDeepStrictEqual } from 'node:util';
 import type {
   createTontineBodySchema,
   Draw,
@@ -9,6 +10,7 @@ import type {
 import {
   assertCan,
   assertFieldsEditable,
+  assertFrequency,
   assertGracePeriod,
   assertMemberCount,
   assertStartDateNotPast,
@@ -37,9 +39,11 @@ import { fromCalendarDate, toCalendarDate } from '../../lib/dates.js';
 import { appendAuditEvent } from '../audit/audit-writer.js';
 import {
   memberInclude,
+  frequencyColumns,
   sortMembers,
   tontineInclude,
   toDrawDto,
+  toFrequency,
   toMemberDto,
   toTontineDto,
 } from './mappers.js';
@@ -61,14 +65,15 @@ export class TontineService {
     const { prisma, clock } = this.deps;
     const { startDate } = input;
     assertStartDateNotPast(startDate, today(clock));
-    assertGracePeriod(input.gracePeriodDays);
+    assertFrequency(input.frequency);
+    assertGracePeriod(input.gracePeriodDays, input.frequency);
 
     return prisma.$transaction(async (tx) => {
       const tontine = await tx.tontine.create({
         data: {
           name: input.name,
           contributionAmount: input.contributionAmount,
-          frequency: input.frequency,
+          ...frequencyColumns(input.frequency),
           startDate: fromCalendarDate(startDate),
           payoutOrderMode: input.payoutOrderMode,
           gracePeriodDays: input.gracePeriodDays,
@@ -87,7 +92,7 @@ export class TontineService {
       await this.audit(tx, meta, tontine.id, 'TONTINE_CREATED', 'Tontine', tontine.id, {
         name: tontine.name,
         contributionAmount: tontine.contributionAmount,
-        frequency: tontine.frequency,
+        frequency: input.frequency,
         startDate,
         payoutOrderMode: tontine.payoutOrderMode,
         gracePeriodDays: tontine.gracePeriodDays,
@@ -126,14 +131,15 @@ export class TontineService {
       const before: Record<TontineEditableField, JsonValue> = {
         name: current.name,
         contributionAmount: current.contributionAmount,
-        frequency: current.frequency,
+        // Spread: an interface is not assignable to JsonValue.
+        frequency: { ...toFrequency(current) },
         startDate: toCalendarDate(current.startDate),
         gracePeriodDays: current.gracePeriodDays,
         payoutOrderMode: current.payoutOrderMode,
       };
       // Keep only fields whose value actually changes (a no-op update is not audited).
       const changes = (Object.entries(input) as [TontineEditableField, JsonValue][]).filter(
-        ([field, value]) => before[field] !== value,
+        ([field, value]) => !isDeepStrictEqual(before[field], value),
       );
       if (changes.length === 0) return this.load(tx, tontineId, actor);
 
@@ -144,15 +150,22 @@ export class TontineService {
       if (input.startDate !== undefined) {
         assertStartDateNotPast(input.startDate, today(this.deps.clock));
       }
-      if (input.gracePeriodDays !== undefined) assertGracePeriod(input.gracePeriodDays);
+      if (input.frequency !== undefined) assertFrequency(input.frequency);
+      if (input.frequency !== undefined || input.gracePeriodDays !== undefined) {
+        // A shorter frequency can make the current grace period too long, and vice versa.
+        assertGracePeriod(
+          input.gracePeriodDays ?? current.gracePeriodDays,
+          input.frequency ?? toFrequency(current),
+        );
+      }
 
+      const { frequency, startDate, ...plain } = input;
       await tx.tontine.update({
         where: { id: tontineId },
         data: {
-          ...input,
-          ...(input.startDate === undefined
-            ? {}
-            : { startDate: fromCalendarDate(input.startDate) }),
+          ...plain,
+          ...(frequency === undefined ? {} : frequencyColumns(frequency)),
+          ...(startDate === undefined ? {} : { startDate: fromCalendarDate(startDate) }),
         },
       });
       await this.audit(tx, meta, tontineId, 'TONTINE_UPDATED', 'Tontine', tontineId, {
@@ -328,7 +341,7 @@ export class TontineService {
 
       const plan = planRounds({
         startDate,
-        frequency: current.frequency,
+        frequency: toFrequency(current),
         contributionAmount: current.contributionAmount,
         payoutOrder: order,
       });

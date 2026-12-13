@@ -2,7 +2,7 @@ import { compareDates, type CalendarDate } from './calendar-date.js';
 import { MAX_GRACE_PERIOD_DAYS } from './constants.js';
 import { DomainError } from './errors.js';
 import { assertContributionAmount, assertMemberCount, computePot } from './money.js';
-import { generateSchedule, type Frequency } from './schedule.js';
+import { generateSchedule, shortestPeriodDays, type Frequency } from './schedule.js';
 
 export const TONTINE_STATUSES = [
   'DRAFT',
@@ -61,12 +61,20 @@ export function assertActive(status: TontineStatus): void {
   }
 }
 
-export function assertGracePeriod(days: number): void {
-  if (!Number.isSafeInteger(days) || days < 0 || days > MAX_GRACE_PERIOD_DAYS) {
+/**
+ * The grace period is at most MAX_GRACE_PERIOD_DAYS, and shorter than the time
+ * between two rounds: a contribution is late before the next one is due.
+ */
+export function assertGracePeriod(days: number, frequency: Frequency): void {
+  const max = Math.min(MAX_GRACE_PERIOD_DAYS, shortestPeriodDays(frequency) - 1);
+  if (!Number.isSafeInteger(days) || days < 0 || days > max) {
     throw new DomainError(
       'INVALID_GRACE_PERIOD',
-      `Grace period must be between 0 and ${MAX_GRACE_PERIOD_DAYS} days`,
-      { days },
+      `Grace period must be between 0 and ${max} days`,
+      {
+        days,
+        max,
+      },
     );
   }
 }

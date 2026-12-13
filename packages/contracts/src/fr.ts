@@ -18,10 +18,21 @@ import type {
 
 const NBSP = ' ';
 
-export const frequencyLabelsFr: Readonly<Record<Frequency, string>> = {
-  WEEKLY: 'Hebdomadaire',
-  MONTHLY: 'Mensuelle',
-};
+const UNIT_PLURALS_FR = { DAY: 'jours', WEEK: 'semaines', MONTH: 'mois' } as const;
+
+/** "Quotidienne", "Hebdomadaire", "Mensuelle", "Toutes les 2 semaines", "Tous les 5 jours"... */
+export function frequencyLabelFr({ unit, interval }: Frequency): string {
+  if (interval === 1) {
+    return { DAY: 'Quotidienne', WEEK: 'Hebdomadaire', MONTH: 'Mensuelle' }[unit];
+  }
+  return `${unit === 'WEEK' ? 'Toutes' : 'Tous'} les ${interval} ${UNIT_PLURALS_FR[unit]}`;
+}
+
+/** Unit name after a number, for a form: "jour(s)", "semaine(s)", "mois". */
+export function frequencyUnitLabelFr(unit: Frequency['unit'], interval: number): string {
+  if (interval > 1) return UNIT_PLURALS_FR[unit];
+  return { DAY: 'jour', WEEK: 'semaine', MONTH: 'mois' }[unit];
+}
 
 export const payoutOrderModeLabelsFr: Readonly<Record<PayoutOrderMode, string>> = {
   MANUAL: 'Manuel',

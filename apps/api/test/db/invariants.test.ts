@@ -36,7 +36,8 @@ async function createActiveRound() {
     data: {
       name: 'Tontine test',
       contributionAmount: 10_000,
-      frequency: 'MONTHLY',
+      frequencyUnit: 'MONTH',
+      frequencyInterval: 1,
       startDate: new Date('2027-01-05'),
       payoutOrderMode: 'MANUAL',
       status: 'ACTIVE',

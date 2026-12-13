@@ -56,9 +56,15 @@ test('a tontine from creation to the first payout', async ({ browser }) => {
   await organizer.getByLabel('Montant par tour').fill('10000');
   await expect(organizer.getByLabel('Montant par tour')).toHaveValue('10 000');
   await organizer.getByLabel('Date de début').fill(isoDateIn(7));
+  // Any frequency: here, one round every 10 days.
+  await organizer.getByText('Personnalisée', { exact: true }).click();
+  await organizer.getByLabel('Tous les').fill('10');
+  await organizer.getByLabel('Unité').selectOption('DAY');
   await organizer.getByText('Manuel', { exact: true }).click();
+  await organizer.screenshot({ path: 'test-results/creation.png', fullPage: true });
   await organizer.getByRole('button', { name: 'Créer la tontine' }).click();
   await expect(organizer.getByRole('heading', { name: tontineName })).toBeVisible();
+  await expect(organizer.getByText(/tous les 10 jours/).first()).toBeVisible();
 
   // The invitation link is ready to share.
   const link = await organizer.getByText(/\/rejoindre\//).textContent();

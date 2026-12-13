@@ -106,8 +106,18 @@ export function CopyButton({ text, label = 'Copier' }: { text: string; label?: s
 }
 
 /** Range input that shows its value, for the grace period. */
-export function DaysRange({ name, defaultValue }: { name: string; defaultValue: number }) {
-  const [value, setValue] = useState(defaultValue);
+export function DaysRange({
+  name,
+  defaultValue,
+  max = 14,
+}: {
+  name: string;
+  defaultValue: number;
+  /** The value follows a lower maximum, e.g. when rounds get closer together. */
+  max?: number;
+}) {
+  const [chosen, setValue] = useState(defaultValue);
+  const value = Math.min(chosen, max);
   return (
     <div className="flex items-center gap-3">
       <input
@@ -115,7 +125,7 @@ export function DaysRange({ name, defaultValue }: { name: string; defaultValue: 
         name={name}
         type="range"
         min={0}
-        max={14}
+        max={max}
         value={value}
         onChange={(event) => {
           setValue(Number(event.target.value));

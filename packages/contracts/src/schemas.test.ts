@@ -22,7 +22,7 @@ import { createTontineBodySchema, updateTontineBodySchema } from './tontines.js'
 const validTontine = {
   name: '  Tontine   du marché ',
   contributionAmount: 10_000,
-  frequency: 'MONTHLY',
+  frequency: { unit: 'MONTH', interval: 1 },
   startDate: '2027-01-05',
   payoutOrderMode: 'RANDOM_DRAW',
 };
@@ -96,7 +96,9 @@ describe('tontine schemas', () => {
     ['decimal amount', { contributionAmount: 1000.5 }],
     ['amount too small', { contributionAmount: 100 }],
     ['impossible date', { startDate: '2027-02-30' }],
-    ['unknown frequency', { frequency: 'DAILY' }],
+    ['unknown frequency unit', { frequency: { unit: 'YEAR', interval: 1 } }],
+    ['zero interval', { frequency: { unit: 'DAY', interval: 0 } }],
+    ['interval too long', { frequency: { unit: 'MONTH', interval: 13 } }],
     ['grace period too long', { gracePeriodDays: 30 }],
   ])('rejects a %s', (_label, override) => {
     expect(createTontineBodySchema.safeParse({ ...validTontine, ...override }).success).toBe(false);

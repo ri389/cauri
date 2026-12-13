@@ -49,7 +49,9 @@ export const errorMessagesFr: Readonly<Record<ApiErrorCode, string>> = {
   INVALID_AMOUNT: 'Le montant est invalide.',
   INVALID_MEMBER_COUNT: 'Le nombre de membres est invalide.',
   INVALID_DATE: 'La date est invalide.',
-  INVALID_GRACE_PERIOD: 'Le délai de grâce doit être compris entre 0 et 14 jours.',
+  INVALID_GRACE_PERIOD:
+    'Le délai de grâce doit être compris entre 0 et 14 jours, et plus court que l’intervalle entre deux tours.',
+  INVALID_FREQUENCY: 'Choisissez un intervalle de 1 à 31 jours, 1 à 12 semaines ou 1 à 12 mois.',
   START_DATE_IN_PAST: 'La date de début ne peut pas être dans le passé.',
   INVALID_STATUS_TRANSITION: 'Cette action n’est pas possible à ce stade de la tontine.',
   TONTINE_NOT_EDITABLE: 'Cette tontine ne peut plus être modifiée.',

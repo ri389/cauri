@@ -26,11 +26,12 @@ enum ClientType {
   @@map("client_type")
 }
 
-enum Frequency {
-  WEEKLY
-  MONTHLY
+enum FrequencyUnit {
+  DAY
+  WEEK
+  MONTH
 
-  @@map("frequency")
+  @@map("frequency_unit")
 }
 
 enum PayoutOrderMode {
@@ -185,7 +186,10 @@ model Tontine {
   name               String
   /// FCFA per member and per round. CHECK 500..5 000 000.
   contributionAmount Int             @map("contribution_amount")
-  frequency          Frequency
+  /// One round every `frequencyInterval` units (every 2 weeks, every 5 days...).
+  frequencyUnit      FrequencyUnit   @map("frequency_unit")
+  /// CHECK 1..31 (the per-unit maximum is enforced by the domain).
+  frequencyInterval  Int             @map("frequency_interval")
   /// Due date of round 1.
   startDate          DateTime        @map("start_date") @db.Date
   payoutOrderMode    PayoutOrderMode @map("payout_order_mode")

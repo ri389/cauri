@@ -1,7 +1,15 @@
 'use client';
 
-import { PAYMENT_METHODS } from '@cauri/domain';
-import { PASSWORD_RULES, paymentMethodLabelsFr } from '@cauri/contracts';
+import {
+  FREQUENCY_UNITS,
+  MAX_FREQUENCY_INTERVAL,
+  MAX_GRACE_PERIOD_DAYS,
+  PAYMENT_METHODS,
+  shortestPeriodDays,
+  type Frequency,
+  type FrequencyUnit,
+} from '@cauri/domain';
+import { frequencyUnitLabelFr, PASSWORD_RULES, paymentMethodLabelsFr } from '@cauri/contracts';
 import {
   startTransition,
   useActionState,
@@ -327,12 +335,116 @@ function groupDigits(value: string): string {
   return digits.replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
 }
 
+const FREQUENCY_CHOICES = [
+  ['DAY', 'Quotidienne'],
+  ['WEEK', 'Hebdomadaire'],
+  ['MONTH', 'Mensuelle'],
+  ['CUSTOM', 'Personnalisée'],
+] as const;
+type FrequencyChoice = (typeof FREQUENCY_CHOICES)[number][0];
+
+/** The usual frequencies in one tap, or "every N days / weeks / months". */
+function FrequencyField({
+  error,
+  onChange,
+}: {
+  error?: string | undefined;
+  onChange: (frequency: Frequency) => void;
+}) {
+  const [choice, setChoice] = useState<FrequencyChoice>('MONTH');
+  const [interval, setIntervalText] = useState('2');
+  const [unit, setUnit] = useState<FrequencyUnit>('WEEK');
+  const count = Number(interval) || 0;
+  const intervalId = useId();
+
+  const update = (next: { choice?: FrequencyChoice; interval?: string; unit?: FrequencyUnit }) => {
+    const c = next.choice ?? choice;
+    const i = next.interval ?? interval;
+    const u = next.unit ?? unit;
+    if (next.choice) setChoice(next.choice);
+    if (next.interval !== undefined) setIntervalText(next.interval);
+    if (next.unit) setUnit(next.unit);
+    onChange(c === 'CUSTOM' ? { unit: u, interval: Number(i) || 0 } : { unit: c, interval: 1 });
+  };
+
+  return (
+    <fieldset className="field m-0 border-0 p-0">
+      <legend className="mb-1.5">Fréquence</legend>
+      <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+        {FREQUENCY_CHOICES.map(([option, label]) => (
+          <label
+            key={option}
+            className={`btn px-2 text-[15px] ${choice === option ? 'bg-brand text-white' : 'btn-secondary'}`}
+          >
+            <input
+              type="radio"
+              name="frequencyChoice"
+              value={option}
+              checked={choice === option}
+              onChange={() => {
+                update({ choice: option });
+              }}
+              className="accent-white"
+            />
+            {label}
+          </label>
+        ))}
+      </div>
+      {choice === 'CUSTOM' && (
+        <div className="mt-3 flex flex-col gap-1.5">
+          <div className="flex items-center gap-2">
+            <label htmlFor={intervalId} className="font-semibold">
+              Tous les
+            </label>
+            <input
+              id={intervalId}
+              name="frequencyInterval"
+              type="number"
+              inputMode="numeric"
+              min={1}
+              max={MAX_FREQUENCY_INTERVAL[unit]}
+              value={interval}
+              onChange={(event) => {
+                update({ interval: event.target.value });
+              }}
+              className={`input w-20 text-center ${error ? 'border-late!' : ''}`}
+              aria-describedby={`${intervalId}-hint`}
+              required
+            />
+            <select
+              name="frequencyUnit"
+              aria-label="Unité"
+              value={unit}
+              onChange={(event) => {
+                update({ unit: event.target.value as FrequencyUnit });
+              }}
+              className="input flex-1"
+            >
+              {FREQUENCY_UNITS.map((option) => (
+                <option key={option} value={option}>
+                  {frequencyUnitLabelFr(option, count)}
+                </option>
+              ))}
+            </select>
+          </div>
+          <span id={`${intervalId}-hint`} className="label font-normal">
+            De 1 à 31 jours, 12 semaines ou 12 mois. Ex. : tous les 10 jours.
+          </span>
+        </div>
+      )}
+      <FieldError message={error} />
+    </fieldset>
+  );
+}
+
 export function CreateTontineForm({ action, today }: { action: FormAction; today: string }) {
   const form = useActionForm(action);
   const { state } = form;
   const fields = state.fields ?? {};
   const [amount, setAmount] = useState('');
-  const [frequency, setFrequency] = useState<'WEEKLY' | 'MONTHLY'>('MONTHLY');
+  const [frequency, setFrequency] = useState<Frequency>({ unit: 'MONTH', interval: 1 });
+  // A contribution must be late before the next round is due.
+  const graceMax = Math.max(0, Math.min(MAX_GRACE_PERIOD_DAYS, shortestPeriodDays(frequency) - 1));
   const [mode, setMode] = useState<'MANUAL' | 'RANDOM_DRAW'>('RANDOM_DRAW');
   const value = Number(amount.replace(/\D/g, '')) || 0;
 
@@ -372,34 +484,7 @@ export function CreateTontineForm({ action, today }: { action: FormAction; today
         <FieldError message={fields.contributionAmount} />
       </label>
 
-      <fieldset className="field m-0 border-0 p-0">
-        <legend className="mb-1.5">Fréquence</legend>
-        <div className="grid grid-cols-2 gap-2">
-          {(
-            [
-              ['WEEKLY', 'Hebdomadaire'],
-              ['MONTHLY', 'Mensuelle'],
-            ] as const
-          ).map(([option, label]) => (
-            <label
-              key={option}
-              className={`btn text-[15px] ${frequency === option ? 'bg-brand text-white' : 'btn-secondary'}`}
-            >
-              <input
-                type="radio"
-                name="frequency"
-                value={option}
-                checked={frequency === option}
-                onChange={() => {
-                  setFrequency(option);
-                }}
-                className="accent-white"
-              />
-              {label}
-            </label>
-          ))}
-        </div>
-      </fieldset>
+      <FrequencyField error={fields.frequency} onChange={setFrequency} />
 
       <TextField
         label="Date de début"
@@ -446,10 +531,23 @@ export function CreateTontineForm({ action, today }: { action: FormAction; today
 
       <div className="field">
         <label htmlFor="gracePeriodDays">Délai de grâce</label>
-        <DaysRange name="gracePeriodDays" defaultValue={0} />
-        <span className="label font-normal">
-          Temps accordé après l’échéance avant « En retard » (0 à 14 jours).
-        </span>
+        {graceMax > 0 ? (
+          <>
+            <DaysRange name="gracePeriodDays" defaultValue={0} max={graceMax} />
+            <span className="label font-normal">
+              Temps accordé après l’échéance avant « En retard » (0 à {graceMax}{' '}
+              {graceMax > 1 ? 'jours' : 'jour'}, moins qu’un tour).
+            </span>
+          </>
+        ) : (
+          <>
+            <input type="hidden" name="gracePeriodDays" value="0" />
+            <span id="gracePeriodDays" className="label font-normal">
+              Aucun délai possible : un tour revient chaque jour.
+            </span>
+          </>
+        )}
+        <FieldError message={fields.gracePeriodDays} />
       </div>
 
       <div className="card border-brand-line bg-brand-soft">

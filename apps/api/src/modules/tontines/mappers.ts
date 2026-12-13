@@ -1,5 +1,5 @@
 import type { Draw, Invitation, Member, Tontine as TontineDto } from '@cauri/contracts';
-import type { Actor, DrawParticipant } from '@cauri/domain';
+import type { Actor, DrawParticipant, Frequency } from '@cauri/domain';
 import type { Prisma } from '../../generated/prisma/client.js';
 import { toCalendarDate, toIso } from '../../lib/dates.js';
 
@@ -10,13 +10,28 @@ export const tontineInclude = {
 
 export type TontineRow = Prisma.TontineGetPayload<{ include: typeof tontineInclude }>;
 
+/** The frequency is stored as two columns. */
+export function toFrequency(row: {
+  frequencyUnit: Frequency['unit'];
+  frequencyInterval: number;
+}): Frequency {
+  return { unit: row.frequencyUnit, interval: row.frequencyInterval };
+}
+
+export function frequencyColumns(frequency: Frequency): {
+  frequencyUnit: Frequency['unit'];
+  frequencyInterval: number;
+} {
+  return { frequencyUnit: frequency.unit, frequencyInterval: frequency.interval };
+}
+
 export function toTontineDto(row: TontineRow, actor: Actor): TontineDto {
   const memberCount = row._count.memberships;
   return {
     id: row.id,
     name: row.name,
     contributionAmount: row.contributionAmount,
-    frequency: row.frequency,
+    frequency: toFrequency(row),
     startDate: toCalendarDate(row.startDate),
     payoutOrderMode: row.payoutOrderMode,
     gracePeriodDays: row.gracePeriodDays,

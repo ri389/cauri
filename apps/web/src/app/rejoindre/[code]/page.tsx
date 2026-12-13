@@ -1,4 +1,4 @@
-import { formatDateFr, formatFcfa, frequencyLabelsFr } from '@cauri/contracts';
+import { formatDateFr, formatFcfa, frequencyLabelFr } from '@cauri/contracts';
 import type { Route } from 'next';
 import { cookies } from 'next/headers';
 import Link from 'next/link';
@@ -50,7 +50,7 @@ export default async function InvitationPage({ params }: { params: Promise<{ cod
           <dl className="m-0 grid grid-cols-2 gap-3">
             {[
               ['Montant par tour', formatFcfa(preview.tontine.contributionAmount)],
-              ['Fréquence', frequencyLabelsFr[preview.tontine.frequency]],
+              ['Fréquence', frequencyLabelFr(preview.tontine.frequency)],
               ['Début', formatDateFr(preview.tontine.startDate)],
               ['Membres', String(preview.tontine.memberCount)],
             ].map(([label, value]) => (

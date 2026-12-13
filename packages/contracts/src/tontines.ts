@@ -1,5 +1,6 @@
 import {
-  FREQUENCIES,
+  FREQUENCY_UNITS,
+  MAX_FREQUENCY_INTERVAL,
   MAX_GRACE_PERIOD_DAYS,
   MEMBERSHIP_ROLES,
   PAYOUT_ORDER_MODES,
@@ -20,6 +21,24 @@ export const tontineNameSchema = displayTextSchema(3, 80).meta({
   example: 'Tontine des commerçantes de Dantokpa',
 });
 
+/** One round every `interval` units: `{ unit: 'WEEK', interval: 2 }` is every two weeks. */
+export const frequencySchema = z
+  .object({
+    unit: z.enum(FREQUENCY_UNITS),
+    interval: z.number().int().min(1),
+  })
+  .refine(({ unit, interval }) => interval <= MAX_FREQUENCY_INTERVAL[unit], {
+    error: 'Interval too long for this unit (max 31 days, 12 weeks or 12 months)',
+    path: ['interval'],
+  })
+  .meta({ id: 'Frequency', example: { unit: 'WEEK', interval: 2 } });
+
+/** Response shape: no refinement, the stored value is trusted. */
+export const frequencyOutputSchema = z.object({
+  unit: z.enum(FREQUENCY_UNITS),
+  interval: z.number().int(),
+});
+
 export const gracePeriodDaysSchema = z
   .number()
   .int()
@@ -30,7 +49,7 @@ export const gracePeriodDaysSchema = z
 const tontineSettingsShape = {
   name: tontineNameSchema,
   contributionAmount: contributionAmountSchema,
-  frequency: z.enum(FREQUENCIES),
+  frequency: frequencySchema,
   startDate: calendarDateSchema,
   payoutOrderMode: z.enum(PAYOUT_ORDER_MODES),
   gracePeriodDays: gracePeriodDaysSchema,
@@ -61,7 +80,7 @@ export const tontineSchema = z
     id: idSchema,
     name: z.string(),
     contributionAmount: fcfaSchema,
-    frequency: z.enum(FREQUENCIES),
+    frequency: frequencyOutputSchema,
     startDate: calendarDateSchema,
     payoutOrderMode: z.enum(PAYOUT_ORDER_MODES),
     gracePeriodDays: z.number().int(),

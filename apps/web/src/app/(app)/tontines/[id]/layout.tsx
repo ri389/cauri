@@ -1,4 +1,4 @@
-import { formatFcfa, frequencyLabelsFr } from '@cauri/contracts';
+import { formatFcfa, frequencyLabelFr } from '@cauri/contracts';
 import Link from 'next/link';
 import type { ReactNode } from 'react';
 import { BackIcon } from '@/components/icons';
@@ -53,7 +53,7 @@ export default async function TontineLayout({
             </div>
             <p className="label text-sm">
               {formatFcfa(tontine.contributionAmount)} ·{' '}
-              {frequencyLabelsFr[tontine.frequency].toLocaleLowerCase('fr')} ·{' '}
+              {frequencyLabelFr(tontine.frequency).toLocaleLowerCase('fr')} ·{' '}
               {plural(tontine.memberCount, 'membre')} · organisée par{' '}
               {organizer ? 'vous' : tontine.organizer.displayName}
             </p>

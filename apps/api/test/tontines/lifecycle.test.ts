@@ -12,6 +12,7 @@ import { fixedClock } from '../../src/lib/clock.js';
 import { toCalendarDate } from '../../src/lib/dates.js';
 import { TontineService } from '../../src/modules/tontines/tontine-service.js';
 import {
+  activeTontine,
   apiClient,
   at,
   createTontine,
@@ -67,7 +68,7 @@ describe('creating a tontine', () => {
     const response = await organizer.api.post('/tontines', {
       name: 'Trop tard',
       contributionAmount: 5000,
-      frequency: 'WEEKLY',
+      frequency: { unit: 'WEEK', interval: 1 },
       startDate: '2026-12-11',
       payoutOrderMode: 'MANUAL',
     });
@@ -79,7 +80,7 @@ describe('creating a tontine', () => {
     const response = await organizer.api.post('/tontines', {
       name: 'Centimes',
       contributionAmount: 1000.5,
-      frequency: 'WEEKLY',
+      frequency: { unit: 'WEEK', interval: 1 },
       startDate: '2027-01-05',
       payoutOrderMode: 'MANUAL',
     });
@@ -246,7 +247,7 @@ describe('settings', () => {
         await organizer.api.patch(`/tontines/${tontine.id}`, {
           name: 'Nouveau nom',
           contributionAmount: 15_000,
-          frequency: 'MONTHLY',
+          frequency: { unit: 'MONTH', interval: 1 },
         }),
         200,
       ),
@@ -262,6 +263,52 @@ describe('settings', () => {
         contributionAmount: { from: 10_000, to: 15_000 },
       },
     });
+  });
+
+  it('accepts any frequency, and keeps the grace period shorter than a round', async () => {
+    const organizer = await signUp(ctx);
+    const tontine = await createTontine(organizer, {
+      frequency: { unit: 'DAY', interval: 5 },
+      gracePeriodDays: 3,
+    });
+    expect(tontine.frequency).toEqual({ unit: 'DAY', interval: 5 });
+
+    // Daily rounds leave no room for a 3-day grace period.
+    const daily = await organizer.api.patch(`/tontines/${tontine.id}`, {
+      frequency: { unit: 'DAY', interval: 1 },
+    });
+    expect(expectStatus(daily, 422)).toMatchObject({ code: 'INVALID_GRACE_PERIOD' });
+    const fixed = await organizer.api.patch(`/tontines/${tontine.id}`, {
+      frequency: { unit: 'DAY', interval: 1 },
+      gracePeriodDays: 0,
+    });
+    expect(tontineSchema.parse(expectStatus(fixed, 200))).toMatchObject({
+      frequency: { unit: 'DAY', interval: 1 },
+      gracePeriodDays: 0,
+    });
+
+    const tooLong = await organizer.api.post('/tontines', {
+      ...DEFAULT_TONTINE,
+      frequency: { unit: 'WEEK', interval: 13 },
+    });
+    expect(expectStatus(tooLong, 400)).toMatchObject({ code: 'VALIDATION_FAILED' });
+  });
+
+  it('spaces the rounds by the chosen interval', async () => {
+    const { tontine, rounds } = await activeTontine(ctx, 3, {
+      frequency: { unit: 'WEEK', interval: 2 },
+    });
+    expect(tontine.frequency).toEqual({ unit: 'WEEK', interval: 2 });
+    const dueDates = await ctx.prisma.round.findMany({
+      where: { id: { in: rounds.map((r) => r.id) } },
+      orderBy: { number: 'asc' },
+      select: { dueDate: true },
+    });
+    expect(dueDates.map((r) => r.dueDate.toISOString().slice(0, 10))).toEqual([
+      '2027-01-05',
+      '2027-01-19',
+      '2027-02-02',
+    ]);
   });
 
   it('is reserved to the organizer', async () => {

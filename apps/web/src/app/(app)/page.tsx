@@ -1,4 +1,4 @@
-import { formatDateFr, formatFcfa, frequencyLabelsFr, roleLabelsFr } from '@cauri/contracts';
+import { formatDateFr, formatFcfa, frequencyLabelFr, roleLabelsFr } from '@cauri/contracts';
 import type { Route } from 'next';
 import Link from 'next/link';
 import { ChevronIcon, PlusIcon, ReviewIcon } from '@/components/icons';
@@ -121,7 +121,7 @@ export default async function HomePage() {
                   <span className="amount text-lg">
                     {formatFcfa(tontine.contributionAmount)}{' '}
                     <span className="font-normal text-muted">
-                      · {frequencyLabelsFr[tontine.frequency].toLocaleLowerCase('fr')}
+                      · {frequencyLabelFr(tontine.frequency).toLocaleLowerCase('fr')}
                     </span>
                   </span>
                   <span className="flex items-center justify-between gap-2">

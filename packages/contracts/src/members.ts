@@ -1,6 +1,7 @@
-import { FREQUENCIES, MEMBERSHIP_ROLES } from '@cauri/domain';
+import { MEMBERSHIP_ROLES } from '@cauri/domain';
 import { z } from 'zod';
 import { calendarDateSchema, fcfaSchema, idSchema, timestampSchema } from './common.js';
+import { frequencyOutputSchema } from './tontines.js';
 
 export const memberStandingSchema = z
   .object({
@@ -56,7 +57,7 @@ export const invitationPreviewSchema = z
     tontine: z.object({
       name: z.string(),
       contributionAmount: fcfaSchema,
-      frequency: z.enum(FREQUENCIES),
+      frequency: frequencyOutputSchema,
       startDate: calendarDateSchema,
       memberCount: z.number().int(),
       organizerName: z.string(),

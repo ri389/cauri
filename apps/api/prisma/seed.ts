@@ -144,7 +144,7 @@ async function seedMarketTontine(u: Record<DemoUser, string>) {
   const tontineId = await createWithMembers(u.akossiwa, memberIds, {
     name: 'Tontine du marché Dantokpa',
     contributionAmount: 5000,
-    frequency: 'WEEKLY',
+    frequency: { unit: 'WEEK', interval: 1 },
     startDate: dateDaysAgo(35),
     payoutOrderMode: 'RANDOM_DRAW',
     gracePeriodDays: 1,
@@ -208,7 +208,7 @@ async function seedFamilyTontine(u: Record<DemoUser, string>) {
   const tontineId = await createWithMembers(u.bio, memberIds, {
     name: 'Famille Gounou',
     contributionAmount: 20_000,
-    frequency: 'MONTHLY',
+    frequency: { unit: 'MONTH', interval: 1 },
     startDate: dateDaysAgo(95),
     payoutOrderMode: 'MANUAL',
   });
@@ -240,7 +240,7 @@ async function seedDraftTontine(u: Record<DemoUser, string>) {
   await createWithMembers(u.akossiwa, [u.dossou, u.gildas], {
     name: 'Épargne des collègues',
     contributionAmount: 25_000,
-    frequency: 'MONTHLY',
+    frequency: { unit: 'MONTH', interval: 1 },
     startDate: dateDaysAgo(-20),
     payoutOrderMode: 'RANDOM_DRAW',
     gracePeriodDays: 3,

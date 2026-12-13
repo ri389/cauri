@@ -120,7 +120,7 @@ export function at<T>(items: readonly T[], index: number): T {
 export const DEFAULT_TONTINE: CreateTontineBody = {
   name: 'Tontine du marché',
   contributionAmount: 10_000,
-  frequency: 'MONTHLY',
+  frequency: { unit: 'MONTH', interval: 1 },
   startDate: '2027-01-05',
   payoutOrderMode: 'MANUAL',
 };

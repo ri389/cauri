@@ -405,7 +405,10 @@ describe('lateness on dashboards', () => {
   });
 
   it('counts unpaid contributions past their due date as late', async () => {
-    const setup = await activeTontine(lateCtx, 2, { startDate: '2026-12-14', frequency: 'WEEKLY' });
+    const setup = await activeTontine(lateCtx, 2, {
+      startDate: '2026-12-14',
+      frequency: { unit: 'WEEK', interval: 1 },
+    });
     lateClock.set('2026-12-18T09:00:00Z');
     const member = await signIn(lateCtx, at(setup.members, 0));
 

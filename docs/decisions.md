@@ -266,3 +266,10 @@ Les entrées ne sont jamais réécrites : si une décision change, une nouvelle 
 
 - **Décision** : un compte a un nom (`last_name`) et un ou plusieurs prénoms (`first_name`), saisis séparément à l'inscription et modifiables un par un dans le profil. Le nom affiché aux autres membres (`display_name`, « Prénom(s) Nom ») est recalculé par l'API à chaque changement : les listes, le journal et les paiements continuent de l'utiliser tel quel.
 - **Comptes existants** : la migration prend le premier mot de l'ancien nom affiché comme prénom et le reste comme nom. Un compte qui n'avait qu'un mot garde un nom vide, à compléter depuis le profil.
+
+## D-033 — Fréquence libre
+
+- **Décision** : une fréquence est « un tour tous les N jours, semaines ou mois » (`{ unit, interval }`), stockée sur deux colonnes (`frequency_unit`, `frequency_interval`). Le formulaire propose Quotidienne, Hebdomadaire et Mensuelle en un geste, et « Personnalisée » pour le reste (tous les 5 jours, toutes les 2 semaines, tous les 3 mois…).
+- **Bornes** : de 1 à 31 jours, 12 semaines ou 12 mois. Les mois restent calculés depuis la date de début (pas de dérive après février).
+- **Délai de grâce** : il reste plus court que l'écart entre deux tours (au plus 14 jours), pour qu'une cotisation soit en retard avant l'échéance suivante. Une tontine quotidienne n'a donc pas de délai de grâce. L'API vérifie la règle à la création et à chaque modification de l'un des deux réglages.
+- **Existant** : la migration convertit `WEEKLY` en « 1 semaine » et `MONTHLY` en « 1 mois ». Les anciens événements du journal gardent leur valeur d'origine : ils ne sont jamais réécrits.

@@ -7,6 +7,8 @@ import {
   formatDueInFr,
   formatFcfa,
   formatInstantFr,
+  frequencyLabelFr,
+  frequencyUnitLabelFr,
 } from './fr.js';
 
 const NBSP = ' ';
@@ -54,6 +56,23 @@ describe('short dates and instants', () => {
   it('shows instants in Benin time (UTC+1)', () => {
     expect(formatInstantFr('2027-01-04T09:12:00.000Z')).toBe('4 janv. 2027 · 10:12');
     expect(formatInstantFr('2026-12-31T23:30:00.000Z')).toBe('1 janv. 2027 · 00:30');
+  });
+});
+
+describe('frequency labels', () => {
+  it('names the usual frequencies and spells out the others', () => {
+    expect(frequencyLabelFr({ unit: 'DAY', interval: 1 })).toBe('Quotidienne');
+    expect(frequencyLabelFr({ unit: 'WEEK', interval: 1 })).toBe('Hebdomadaire');
+    expect(frequencyLabelFr({ unit: 'MONTH', interval: 1 })).toBe('Mensuelle');
+    expect(frequencyLabelFr({ unit: 'DAY', interval: 5 })).toBe('Tous les 5 jours');
+    expect(frequencyLabelFr({ unit: 'WEEK', interval: 2 })).toBe('Toutes les 2 semaines');
+    expect(frequencyLabelFr({ unit: 'MONTH', interval: 3 })).toBe('Tous les 3 mois');
+  });
+
+  it('agrees the unit with the number', () => {
+    expect(frequencyUnitLabelFr('DAY', 1)).toBe('jour');
+    expect(frequencyUnitLabelFr('WEEK', 3)).toBe('semaines');
+    expect(frequencyUnitLabelFr('MONTH', 2)).toBe('mois');
   });
 });
 

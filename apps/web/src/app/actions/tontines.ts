@@ -24,10 +24,19 @@ const digitsOnly = (value: string) => value.replace(/\D/g, '');
 
 export async function createTontine(_state: ActionState, form: FormData): Promise<ActionState> {
   const amount = digitsOnly(formText(form, 'contributionAmount'));
+  // Quotidienne / Hebdomadaire / Mensuelle, or "every N days, weeks or months".
+  const choice = formText(form, 'frequencyChoice');
+  const frequency =
+    choice === 'CUSTOM'
+      ? {
+          unit: formText(form, 'frequencyUnit'),
+          interval: Number(formText(form, 'frequencyInterval') || Number.NaN),
+        }
+      : { unit: choice, interval: 1 };
   const input = parseForm(createTontineBodySchema, {
     name: formText(form, 'name'),
     contributionAmount: amount === '' ? Number.NaN : Number(amount),
-    frequency: formText(form, 'frequency'),
+    frequency,
     startDate: formText(form, 'startDate'),
     payoutOrderMode: formText(form, 'payoutOrderMode'),
     gracePeriodDays: Number(formText(form, 'gracePeriodDays') || '0'),

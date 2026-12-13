@@ -2,6 +2,7 @@ import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import { parseCalendarDate } from './calendar-date.js';
 import { DomainError, type DomainErrorCode } from './errors.js';
+import { FREQUENCY_UNITS } from './schedule.js';
 import {
   assertActive,
   assertFieldsEditable,
@@ -82,20 +83,36 @@ describe('lifecycle transitions', () => {
 
 describe('settings validation', () => {
   it('bounds the grace period', () => {
+    const monthly = { unit: 'MONTH', interval: 1 } as const;
     expect(() => {
-      assertGracePeriod(0);
+      assertGracePeriod(0, monthly);
     }).not.toThrow();
     expect(() => {
-      assertGracePeriod(14);
+      assertGracePeriod(14, monthly);
     }).not.toThrow();
     expectCode(() => {
-      assertGracePeriod(15);
+      assertGracePeriod(15, monthly);
     }, 'INVALID_GRACE_PERIOD');
     expectCode(() => {
-      assertGracePeriod(-1);
+      assertGracePeriod(-1, monthly);
     }, 'INVALID_GRACE_PERIOD');
     expectCode(() => {
-      assertGracePeriod(1.5);
+      assertGracePeriod(1.5, monthly);
+    }, 'INVALID_GRACE_PERIOD');
+  });
+
+  it('keeps the grace period shorter than the time between two rounds', () => {
+    expect(() => {
+      assertGracePeriod(0, { unit: 'DAY', interval: 1 });
+    }).not.toThrow();
+    expectCode(() => {
+      assertGracePeriod(1, { unit: 'DAY', interval: 1 });
+    }, 'INVALID_GRACE_PERIOD');
+    expect(() => {
+      assertGracePeriod(4, { unit: 'DAY', interval: 5 });
+    }).not.toThrow();
+    expectCode(() => {
+      assertGracePeriod(7, { unit: 'WEEK', interval: 1 });
     }, 'INVALID_GRACE_PERIOD');
   });
 
@@ -167,7 +184,7 @@ describe('planRounds', () => {
   it('builds one round per member in payout order, everyone contributing', () => {
     const plan = planRounds({
       startDate: d('2027-01-05'),
-      frequency: 'MONTHLY',
+      frequency: { unit: 'MONTH', interval: 1 },
       contributionAmount: 10_000,
       payoutOrder: ['b', 'a', 'c'],
     });
@@ -188,7 +205,7 @@ describe('planRounds', () => {
   it('rejects duplicated beneficiaries and invalid amounts', () => {
     const input = {
       startDate: d('2027-01-05'),
-      frequency: 'WEEKLY' as const,
+      frequency: { unit: 'WEEK', interval: 1 } as const,
       contributionAmount: 1000,
     };
     expectCode(() => planRounds({ ...input, payoutOrder: ['a', 'a'] }), 'INVALID_PAYOUT_ORDER');
@@ -204,7 +221,10 @@ describe('planRounds', () => {
       fc.property(
         fc.uniqueArray(fc.uuid(), { minLength: 2, maxLength: 60 }),
         fc.integer({ min: 500, max: 5_000_000 }),
-        fc.constantFrom('WEEKLY' as const, 'MONTHLY' as const),
+        fc.record({
+          unit: fc.constantFrom(...FREQUENCY_UNITS),
+          interval: fc.integer({ min: 1, max: 12 }),
+        }),
         (order, amount, frequency) => {
           const plan = planRounds({
             startDate: d('2027-01-31'),
