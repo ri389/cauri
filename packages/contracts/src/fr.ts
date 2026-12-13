@@ -104,7 +104,8 @@ export function formatFcfa(amount: number): string {
   return `${sign}${grouped}${NBSP}FCFA`;
 }
 
-const MONTHS_FR = [
+/** Month names, January first, for calendars and dates. */
+export const MONTHS_FR = [
   'janvier',
   'février',
   'mars',

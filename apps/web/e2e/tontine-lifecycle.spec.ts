@@ -12,11 +12,6 @@ function randomPhone(): string {
   return `0196${digits}`;
 }
 
-function isoDateIn(days: number): string {
-  const date = new Date(Date.now() + days * 86_400_000);
-  return date.toISOString().slice(0, 10);
-}
-
 /** `name` is "first name(s) last name": the last word goes in "Nom". */
 async function register(page: Page, name: string, phone: string) {
   const cut = name.lastIndexOf(' ');
@@ -55,7 +50,19 @@ test('a tontine from creation to the first payout', async ({ browser }) => {
   await organizer.getByLabel('Nom de la tontine').fill(tontineName);
   await organizer.getByLabel('Montant par tour').fill('10000');
   await expect(organizer.getByLabel('Montant par tour')).toHaveValue('10 000');
-  await organizer.getByLabel('Date de début').fill(isoDateIn(7));
+  // The start date comes from the styled calendar: a week from today, by keyboard.
+  const startDate = organizer.getByRole('button', { name: /Date de début/ });
+  await expect(startDate).toHaveText('Choisir une date');
+  await startDate.click();
+  const calendar = organizer.getByRole('dialog', { name: /Date de début/ });
+  await expect(calendar).toBeVisible();
+  await expect(calendar.locator('[aria-current=date]')).toBeFocused();
+  await expect(calendar.getByRole('button', { name: 'Mois précédent' })).toBeDisabled();
+  await organizer.keyboard.press('ArrowDown');
+  await organizer.keyboard.press('Enter');
+  await expect(calendar).toBeHidden();
+  await expect(organizer.locator('input[name=startDate]')).toHaveValue(/^\d{4}-\d{2}-\d{2}$/);
+  await expect(startDate).not.toHaveText('Choisir une date');
   // Any frequency: here, one round every 10 days.
   await organizer.getByText('Personnalisée', { exact: true }).click();
   await organizer.getByLabel('Tous les').fill('10');

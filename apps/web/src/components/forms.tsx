@@ -33,6 +33,7 @@ import {
   LockIcon,
   PencilIcon,
 } from './icons';
+import { DatePicker } from './date-picker';
 import { Select } from './select';
 import { Avatar, FieldError, FormError } from './ui';
 
@@ -485,15 +486,13 @@ export function CreateTontineForm({ action, today }: { action: FormAction; today
 
       <FrequencyField error={fields.frequency} onChange={setFrequency} />
 
-      <TextField
+      <DatePicker
         label="Date de début"
         name="startDate"
-        type="date"
+        today={today}
         min={today}
-        defaultValue=""
         error={fields.startDate}
         hint="Échéance du premier tour."
-        required
       />
 
       <fieldset className="field m-0 border-0 p-0">
