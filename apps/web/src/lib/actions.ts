@@ -18,8 +18,9 @@ const FIELD_MESSAGES: Readonly<Record<string, string>> = {
   firstName: 'Entrez votre ou vos prénoms.',
   lastName: 'Entrez votre nom.',
   confirmPassword: 'Les deux mots de passe ne correspondent pas.',
-  name: 'Entrez un nom de 2 à 60 caractères.',
-  contributionAmount: 'Entrez un montant entier entre 500 et 5 000 000 FCFA.',
+  name: 'Donnez un nom à la tontine (3 à 80 caractères).',
+  contributionAmount:
+    'Entrez un montant entier entre 500\u00a0FCFA et 5\u00a0000\u00a0000\u00a0FCFA.',
   startDate: 'Choisissez une date de début.',
   frequency: 'Choisissez un intervalle de 1 à 31 jours, 1 à 12 semaines ou 1 à 12 mois.',
   payoutOrderMode: 'Choisissez un ordre de passage.',

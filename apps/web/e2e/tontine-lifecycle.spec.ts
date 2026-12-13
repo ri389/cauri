@@ -47,6 +47,17 @@ test('a tontine from creation to the first payout', async ({ browser }) => {
   await expect(organizer.getByRole('heading', { name: 'Bonjour, Aïcha' })).toBeVisible();
 
   await organizer.getByRole('link', { name: 'Créer une tontine' }).first().click();
+  // Sent empty: a popup lists every field to fix, wherever the person scrolled.
+  await organizer.getByRole('button', { name: 'Créer la tontine' }).click();
+  const popup = organizer.getByRole('dialog', { name: 'Quelques informations à corriger' });
+  await expect(popup.getByRole('listitem')).toHaveText([
+    /^Nom de la tontine/,
+    /^Montant par tour/,
+    /^Date de début/,
+  ]);
+  await organizer.screenshot({ path: 'test-results/creation-erreurs.png' });
+  await popup.getByRole('button', { name: 'Corriger' }).click();
+  await expect(organizer.getByLabel('Nom de la tontine')).toBeFocused();
   await organizer.getByLabel('Nom de la tontine').fill(tontineName);
   await organizer.getByLabel('Montant par tour').fill('10000');
   await expect(organizer.getByLabel('Montant par tour')).toHaveValue('10 000');
@@ -153,6 +164,11 @@ test('the login page rejects a wrong password', async ({ page }) => {
   await page.getByRole('button', { name: 'Masquer le mot de passe' }).click();
   await expect(password).toHaveAttribute('type', 'password');
   await page.getByRole('button', { name: 'Se connecter' }).click();
+  // A popup says it failed; the message also stays above the form.
+  const popup = page.getByRole('dialog', { name: 'Ça n’a pas marché' });
+  await expect(popup).toBeVisible();
+  await popup.getByRole('button', { name: 'Compris' }).click();
+  await expect(popup).toBeHidden();
   await expect(page.locator('form [role=alert]')).toBeVisible();
 });
 
@@ -176,7 +192,12 @@ test('sign-up asks for the password twice', async ({ page }) => {
   await page.getByLabel('Confirmer le mot de passe').fill('autre-mot-de-passe');
   await expect(rule('Les mots de passe ne correspondent pas')).toHaveClass(/text-late/);
   await page.getByRole('button', { name: 'Créer mon compte' }).click();
-  await expect(page.getByText('Vérifiez les champs signalés.')).toBeVisible();
+  const popup = page.getByRole('dialog', { name: 'Quelques informations à corriger' });
+  await expect(popup.getByRole('listitem')).toHaveText([
+    /Confirmer le mot de passe\s*Les deux mots de passe ne correspondent pas/,
+  ]);
+  await popup.getByRole('button', { name: 'Corriger' }).click();
+  await expect(page.getByLabel('Confirmer le mot de passe')).toBeFocused();
   // What was typed is kept: only the confirmation needs fixing.
   await expect(page.getByLabel('Prénom(s)')).toHaveValue('Codjo Mahougnon');
   await page.getByLabel('Confirmer le mot de passe').fill(PASSWORD);

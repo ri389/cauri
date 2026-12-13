@@ -23,6 +23,7 @@ import {
 import type { ActionState, FormAction } from '@/lib/action-state';
 import { DaysRange, PendingContext, SubmitButton } from './client';
 import {
+  AlertIcon,
   ArrowDownIcon,
   ArrowUpIcon,
   CameraIcon,
@@ -59,20 +60,126 @@ function useActionForm(action: FormAction, confirm?: string) {
   return { state, pending, props: { action: formAction, onSubmit } };
 }
 
+/** The label a person sees for a field, found from its name in the form. */
+function fieldLabel(form: HTMLFormElement, name: string): string | undefined {
+  const element = form.querySelector<HTMLElement>(`[name="${CSS.escape(name)}"]`);
+  if (!element) return undefined;
+  // Radio groups and custom fields (Select, DatePicker) are named by their wrapper.
+  const legend = element.closest('fieldset')?.querySelector('legend');
+  if (legend) return legend.textContent.trim();
+  const own = element.parentElement?.querySelector('[id$="-label"]');
+  if (own) return own.textContent.trim();
+  const label = element instanceof HTMLInputElement ? element.labels?.[0] : undefined;
+  // A label may wrap the input and its hint: its first text is the name.
+  const text = label?.childNodes[0]?.textContent?.trim();
+  return text === '' ? undefined : text;
+}
+
+/** Where to bring the person back to: the field itself, or its visible control. */
+function focusTarget(form: HTMLFormElement, name: string): HTMLElement | null {
+  const element = form.querySelector<HTMLElement>(`[name="${CSS.escape(name)}"]`);
+  if (element instanceof HTMLInputElement && element.type === 'hidden') {
+    return element.parentElement?.querySelector<HTMLElement>('button') ?? null;
+  }
+  return element;
+}
+
+/**
+ * After a failed submission, a dialog lists what to fix: on a long form the
+ * messages under the fields may be out of sight. "Corriger" brings the
+ * person back to the first field in error.
+ */
+function ErrorPopup({
+  state,
+  formRef,
+}: {
+  state: ActionState;
+  formRef: React.RefObject<HTMLFormElement | null>;
+}) {
+  const dialog = useRef<HTMLDialogElement>(null);
+  const titleId = useId();
+  const [items, setItems] = useState<{ name: string; label?: string; message: string }[]>([]);
+
+  useEffect(() => {
+    const form = formRef.current;
+    if (!state.error || !form) return;
+    setItems(
+      Object.entries(state.fields ?? {}).flatMap(([name, message]) =>
+        message === undefined ? [] : [{ name, label: fieldLabel(form, name), message }],
+      ),
+    );
+    dialog.current?.showModal();
+  }, [state, formRef]);
+
+  const fix = () => {
+    dialog.current?.close();
+    const form = formRef.current;
+    const first = items[0];
+    if (!form || !first) return;
+    const target = focusTarget(form, first.name);
+    target?.scrollIntoView({ block: 'center', behavior: 'smooth' });
+    target?.focus({ preventScroll: true });
+  };
+
+  return (
+    <dialog
+      ref={dialog}
+      aria-labelledby={titleId}
+      className="mx-auto mt-auto mb-0 w-full max-w-none rounded-t-2xl border-0 bg-white p-0 text-ink shadow-xl backdrop:bg-ink/50 sm:m-auto sm:max-w-[420px] sm:rounded-2xl"
+    >
+      <div className="flex flex-col gap-4 p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))]">
+        <div className="flex items-center gap-3">
+          <span className="flex size-11 flex-none items-center justify-center rounded-full bg-late-soft text-late">
+            <AlertIcon size={22} />
+          </span>
+          <h2 id={titleId} className="title text-lg">
+            {items.length > 0 ? 'Quelques informations à corriger' : 'Ça n’a pas marché'}
+          </h2>
+        </div>
+        {items.length > 0 ? (
+          <ul className="m-0 flex list-none flex-col gap-2.5 p-0">
+            {items.map((item) => (
+              <li key={item.name} className="flex gap-2.5 rounded-xl bg-late-soft px-3.5 py-3">
+                <CloseIcon size={18} className="mt-0.5 flex-none text-late" />
+                <span className="flex flex-col text-sm">
+                  {item.label !== undefined && (
+                    <strong className="text-late-deep">{item.label}</strong>
+                  )}
+                  <span className="text-ink-soft">{item.message}</span>
+                </span>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p className="m-0 text-ink-soft">{state.error}</p>
+        )}
+        <button type="button" className="btn btn-primary" onClick={fix} autoFocus>
+          {items.length > 0 ? 'Corriger' : 'Compris'}
+        </button>
+      </div>
+    </dialog>
+  );
+}
+
 function Form({
   form,
   className,
   noValidate,
+  errorPopup = true,
   children,
 }: {
   form: ReturnType<typeof useActionForm>;
   className?: string;
   noValidate?: boolean;
+  /** Off inside dialogs, where the field messages are always in sight. */
+  errorPopup?: boolean;
   children: ReactNode;
 }) {
+  const ref = useRef<HTMLFormElement>(null);
   return (
-    <form {...form.props} className={className} noValidate={noValidate}>
+    <form ref={ref} {...form.props} className={className} noValidate={noValidate}>
       <PendingContext value={form.pending}>{children}</PendingContext>
+      {errorPopup && <ErrorPopup state={form.state} formRef={ref} />}
     </form>
   );
 }
@@ -456,7 +563,7 @@ export function CreateTontineForm({ action, today }: { action: FormAction; today
         name="name"
         placeholder="Ex. : Famille Sanni"
         error={fields.name}
-        maxLength={60}
+        maxLength={80}
         required
       />
       <label className="field">
@@ -828,7 +935,7 @@ function DialogForm({
     if (state.ok) onDone();
   }, [state, onDone]);
   return (
-    <Form form={form} className="flex flex-col gap-4" noValidate>
+    <Form form={form} className="flex flex-col gap-4" noValidate errorPopup={false}>
       <FormError message={state.error} />
       {children(state.fields ?? {})}
     </Form>
@@ -1100,7 +1207,7 @@ function PhotoForm({
         )}
       </form>
       {src && !photo && (
-        <Form form={remove} className="flex flex-col">
+        <Form form={remove} className="flex flex-col" errorPopup={false}>
           <SubmitButton className="btn btn-danger" pendingLabel="Suppression…">
             Retirer la photo
           </SubmitButton>
