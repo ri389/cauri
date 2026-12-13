@@ -47,6 +47,12 @@ export async function register(_state: ActionState, form: FormData): Promise<Act
     clientType: 'WEB',
   });
   if (!input.ok) return input.state;
+  if (formText(form, 'confirmPassword') !== input.data.password) {
+    return {
+      error: 'Vérifiez les champs signalés.',
+      fields: { confirmPassword: 'Les deux mots de passe ne correspondent pas.' },
+    };
+  }
   return attempt(async () => {
     const { tokens, user } = await api('/auth/register', {
       method: 'POST',

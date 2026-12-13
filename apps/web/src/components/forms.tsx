@@ -14,7 +14,16 @@ import {
 } from 'react';
 import type { ActionState, FormAction } from '@/lib/action-state';
 import { DaysRange, PendingContext, SubmitButton } from './client';
-import { ArrowDownIcon, ArrowUpIcon, CameraIcon, CloseIcon, LockIcon, PencilIcon } from './icons';
+import {
+  ArrowDownIcon,
+  ArrowUpIcon,
+  CameraIcon,
+  CloseIcon,
+  EyeIcon,
+  EyeOffIcon,
+  LockIcon,
+  PencilIcon,
+} from './icons';
 import { Avatar, FieldError, FormError } from './ui';
 
 const INITIAL: ActionState = {};
@@ -93,17 +102,42 @@ function TextField({
 } & React.InputHTMLAttributes<HTMLInputElement>) {
   const id = useId();
   const note = error ?? hint;
+  const secret = input.type === 'password';
+  const [visible, setVisible] = useState(false);
+  const field = (
+    <input
+      id={id}
+      name={name}
+      className={`input ${error ? 'border-late!' : ''} ${secret ? 'pr-14' : ''}`}
+      aria-invalid={error ? true : undefined}
+      aria-describedby={note ? `${id}-note` : undefined}
+      {...input}
+      type={secret && visible ? 'text' : input.type}
+      {...(secret ? { autoCapitalize: 'none', autoCorrect: 'off', spellCheck: false } : {})}
+    />
+  );
   return (
     <div className="field">
       <label htmlFor={id}>{label}</label>
-      <input
-        id={id}
-        name={name}
-        className={`input ${error ? 'border-late!' : ''}`}
-        aria-invalid={error ? true : undefined}
-        aria-describedby={note ? `${id}-note` : undefined}
-        {...input}
-      />
+      {secret ? (
+        <div className="relative">
+          {field}
+          <button
+            type="button"
+            className="absolute inset-y-0 right-0 flex w-12 cursor-pointer items-center justify-center rounded-r-xl border-0 bg-transparent text-muted hover:text-ink"
+            aria-label={visible ? 'Masquer le mot de passe' : 'Afficher le mot de passe'}
+            aria-pressed={visible}
+            aria-controls={id}
+            onClick={() => {
+              setVisible((value) => !value);
+            }}
+          >
+            {visible ? <EyeOffIcon size={22} /> : <EyeIcon size={22} />}
+          </button>
+        </div>
+      ) : (
+        field
+      )}
       {error ? (
         <span id={`${id}-note`} className="text-[13px] font-medium text-late">
           {error}
@@ -165,6 +199,16 @@ export function AuthForm({
         error={fields.password}
         required
       />
+      {mode === 'register' && (
+        <TextField
+          label="Confirmer le mot de passe"
+          name="confirmPassword"
+          type="password"
+          autoComplete="new-password"
+          error={fields.confirmPassword}
+          required
+        />
+      )}
       <SubmitButton pendingLabel={mode === 'login' ? 'Connexion…' : 'Création du compte…'}>
         {mode === 'login' ? 'Se connecter' : 'Créer mon compte'}
       </SubmitButton>

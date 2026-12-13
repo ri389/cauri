@@ -20,7 +20,8 @@ function isoDateIn(days: number): string {
 async function register(page: Page, name: string, phone: string) {
   await page.getByLabel('Nom affiché').fill(name);
   await page.getByLabel('Numéro de téléphone').fill(phone);
-  await page.getByLabel('Mot de passe').fill(PASSWORD);
+  await page.getByLabel('Mot de passe', { exact: true }).fill(PASSWORD);
+  await page.getByLabel('Confirmer le mot de passe').fill(PASSWORD);
   await page.getByRole('button', { name: 'Créer mon compte' }).click();
 }
 
@@ -114,9 +115,30 @@ test('a tontine from creation to the first payout', async ({ browser }) => {
 test('the login page rejects a wrong password', async ({ page }) => {
   await page.goto('/connexion');
   await page.getByLabel('Numéro de téléphone').fill(randomPhone());
-  await page.getByLabel('Mot de passe').fill('not-the-password');
+  const password = page.getByLabel('Mot de passe', { exact: true });
+  await password.fill('not-the-password');
+  // The eye button shows what was typed, then hides it again.
+  await page.getByRole('button', { name: 'Afficher le mot de passe' }).click();
+  await expect(password).toHaveAttribute('type', 'text');
+  await page.getByRole('button', { name: 'Masquer le mot de passe' }).click();
+  await expect(password).toHaveAttribute('type', 'password');
   await page.getByRole('button', { name: 'Se connecter' }).click();
   await expect(page.locator('form [role=alert]')).toBeVisible();
+});
+
+test('sign-up asks for the password twice', async ({ page }) => {
+  await page.goto('/connexion?mode=inscription');
+  await page.getByLabel('Nom affiché').fill('Codjo Test');
+  await page.getByLabel('Numéro de téléphone').fill(randomPhone());
+  await page.getByLabel('Mot de passe', { exact: true }).fill(PASSWORD);
+  await page.getByLabel('Confirmer le mot de passe').fill('autre-mot-de-passe');
+  await page.getByRole('button', { name: 'Créer mon compte' }).click();
+  await expect(page.getByText('Les deux mots de passe ne correspondent pas.')).toBeVisible();
+  // What was typed is kept: only the confirmation needs fixing.
+  await expect(page.getByLabel('Nom affiché')).toHaveValue('Codjo Test');
+  await page.getByLabel('Confirmer le mot de passe').fill(PASSWORD);
+  await page.getByRole('button', { name: 'Créer mon compte' }).click();
+  await expect(page.getByRole('heading', { name: 'Bonjour, Codjo' })).toBeVisible();
 });
 
 test('signed-out visitors are sent to the login page', async ({ page }) => {
