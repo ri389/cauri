@@ -5,6 +5,7 @@ import { redirect } from 'next/navigation';
 import { confirmDeclaration, recordPayment, rejectDeclaration } from '@/app/actions/payments';
 import { SubmitButton } from '@/components/client';
 import { ActionForm, ReviewButtons } from '@/components/forms';
+import { Select } from '@/components/select';
 import { CashIcon, CheckIcon } from '@/components/icons';
 import { Avatar, EmptyState, Pill } from '@/components/ui';
 import {
@@ -101,20 +102,19 @@ export default async function ReviewPage({ params }: { params: Promise<{ id: str
         ) : (
           <ActionForm action={recordPayment}>
             <input type="hidden" name="idempotencyKey" value={randomUUID()} />
-            <label className="field">
-              Membre et tour
-              <select name="contributionId" className="input font-normal" defaultValue="" required>
-                <option value="" disabled>
-                  Choisir…
-                </option>
-                {unpaid.map((c) => (
-                  <option key={c.id} value={c.id}>
-                    {c.displayName} · tour {c.roundNumber} · {formatFcfa(c.amountDue)}
-                    {c.displayStatus === 'LATE' ? ' (en retard)' : ''}
-                  </option>
-                ))}
-              </select>
-            </label>
+            <Select
+              name="contributionId"
+              label="Membre et tour"
+              placeholder="Choisir le membre qui a payé…"
+              options={unpaid.map((c) => ({
+                value: c.id,
+                label: c.displayName,
+                description: `Tour ${String(c.roundNumber)} · ${formatFcfa(c.amountDue)}`,
+                ...(c.displayStatus === 'LATE'
+                  ? { badge: { label: 'En retard', tone: 'late' as const } }
+                  : {}),
+              }))}
+            />
             <p className="label">Le paiement est enregistré en espèces et confirmé directement.</p>
             <SubmitButton className="btn btn-secondary" pendingLabel="Enregistrement…">
               Enregistrer un paiement en espèces

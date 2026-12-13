@@ -33,6 +33,7 @@ import {
   LockIcon,
   PencilIcon,
 } from './icons';
+import { Select } from './select';
 import { Avatar, FieldError, FormError } from './ui';
 
 const INITIAL: ActionState = {};
@@ -411,21 +412,19 @@ function FrequencyField({
               aria-describedby={`${intervalId}-hint`}
               required
             />
-            <select
+            <Select
               name="frequencyUnit"
-              aria-label="Unité"
+              ariaLabel="Unité"
               value={unit}
-              onChange={(event) => {
-                update({ unit: event.target.value as FrequencyUnit });
+              onChange={(next) => {
+                update({ unit: next as FrequencyUnit });
               }}
-              className="input flex-1"
-            >
-              {FREQUENCY_UNITS.map((option) => (
-                <option key={option} value={option}>
-                  {frequencyUnitLabelFr(option, count)}
-                </option>
-              ))}
-            </select>
+              options={FREQUENCY_UNITS.map((option) => ({
+                value: option,
+                label: frequencyUnitLabelFr(option, count),
+              }))}
+              className="flex-1"
+            />
           </div>
           <span id={`${intervalId}-hint`} className="label font-normal">
             De 1 à 31 jours, 12 semaines ou 12 mois. Ex. : tous les 10 jours.

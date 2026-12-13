@@ -59,7 +59,16 @@ test('a tontine from creation to the first payout', async ({ browser }) => {
   // Any frequency: here, one round every 10 days.
   await organizer.getByText('Personnalisée', { exact: true }).click();
   await organizer.getByLabel('Tous les').fill('10');
-  await organizer.getByLabel('Unité').selectOption('DAY');
+  // The unit list is a styled dropdown, used here with the keyboard.
+  const unit = organizer.getByRole('combobox', { name: 'Unité' });
+  await expect(unit).toHaveText('semaines');
+  await unit.focus();
+  await organizer.keyboard.press('ArrowDown');
+  await expect(organizer.getByRole('listbox', { name: 'Unité' })).toBeVisible();
+  await organizer.keyboard.press('Home');
+  await organizer.keyboard.press('Enter');
+  await expect(unit).toHaveText('jours');
+  await expect(organizer.getByRole('listbox', { name: 'Unité' })).toBeHidden();
   await organizer.getByText('Manuel', { exact: true }).click();
   await organizer.screenshot({ path: 'test-results/creation.png', fullPage: true });
   await organizer.getByRole('button', { name: 'Créer la tontine' }).click();
@@ -104,7 +113,12 @@ test('a tontine from creation to the first payout', async ({ browser }) => {
   await expect(organizer.getByText('MP-E2E-0001')).toBeVisible();
   await organizer.getByRole('button', { name: 'Confirmer' }).click();
   await expectToast(organizer, 'Paiement de Bio Membre confirmé');
-  await organizer.getByLabel('Membre et tour').selectOption({ index: 1 });
+  await organizer.getByRole('combobox', { name: 'Membre et tour' }).click();
+  await organizer.getByRole('option', { name: /Aïcha Organisatrice/ }).click();
+  await expect(organizer.getByRole('combobox', { name: 'Membre et tour' })).toHaveText(
+    'Aïcha Organisatrice',
+  );
+  await organizer.screenshot({ path: 'test-results/valider.png' });
   await organizer.getByRole('button', { name: 'Enregistrer un paiement en espèces' }).click();
   await expectToast(organizer, 'Paiement de Aïcha Organisatrice enregistré');
 
