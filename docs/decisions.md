@@ -255,3 +255,9 @@ Les entrées ne sont jamais réécrites : si une décision change, une nouvelle 
 
 - **Décision** : `POST /me/phone` change le numéro de connexion après vérification du mot de passe actuel. Un numéro déjà utilisé est refusé (`409 PHONE_ALREADY_REGISTERED`), et le numéro repasse à « non vérifié ».
 - **Limite assumée** : la possession du nouveau numéro n'est pas prouvée par SMS, comme à l'inscription. Quand un fournisseur SMS sera branché, les deux parcours recevront un code de vérification.
+
+## D-031 — Règles du mot de passe
+
+- **Décision** : un nouveau mot de passe (inscription, changement) compte au moins 8 caractères, dont une majuscule, une minuscule et un chiffre. Les règles sont définies une seule fois (`PASSWORD_RULES` dans `@cauri/contracts`) : l'API les applique, et le site les affiche sous le champ dès la première lettre tapée, en vert quand elles sont remplies et en rouge sinon. La confirmation indique simplement si les deux saisies correspondent.
+- **Connexion** : n'importe quel mot de passe est vérifié, sans rappeler les règles, pour ne rien révéler et ne pas bloquer les comptes créés avant cette règle.
+- **Affichage** : chaque champ mot de passe a un bouton œil pour afficher ou masquer la saisie.

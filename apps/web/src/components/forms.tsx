@@ -1,7 +1,7 @@
 'use client';
 
 import { PAYMENT_METHODS } from '@cauri/domain';
-import { paymentMethodLabelsFr } from '@cauri/contracts';
+import { PASSWORD_RULES, paymentMethodLabelsFr } from '@cauri/contracts';
 import {
   startTransition,
   useActionState,
@@ -18,6 +18,7 @@ import {
   ArrowDownIcon,
   ArrowUpIcon,
   CameraIcon,
+  CheckIcon,
   CloseIcon,
   EyeIcon,
   EyeOffIcon,
@@ -93,12 +94,15 @@ function TextField({
   name,
   error,
   hint,
+  after,
   ...input
 }: {
   label: ReactNode;
   name: string;
   error?: string | undefined;
-  hint?: string;
+  hint?: string | undefined;
+  /** Shown right under the input (e.g. a live checklist). */
+  after?: ReactNode;
 } & React.InputHTMLAttributes<HTMLInputElement>) {
   const id = useId();
   const note = error ?? hint;
@@ -138,6 +142,7 @@ function TextField({
       ) : (
         field
       )}
+      {after}
       {error ? (
         <span id={`${id}-note`} className="text-[13px] font-medium text-late">
           {error}
@@ -150,6 +155,97 @@ function TextField({
         )
       )}
     </div>
+  );
+}
+
+/** Conditions under a field: met ones turn green, the others stay red. */
+function Checklist({ items }: { items: readonly { label: string; met: boolean }[] }) {
+  return (
+    <ul className="m-0 flex list-none flex-col gap-1 p-0 text-[13px]">
+      {items.map((item) => (
+        <li
+          key={item.label}
+          className={`flex items-center gap-1.5 font-medium ${item.met ? 'text-ok' : 'text-late'}`}
+        >
+          {item.met ? <CheckIcon size={16} /> : <CloseIcon size={16} />}
+          {item.label}
+          <span className="sr-only">{item.met ? ' : respecté' : ' : non respecté'}</span>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/**
+ * A new password and its confirmation, each with its conditions checked as
+ * the user types. The rules are the API's (`PASSWORD_RULES`).
+ */
+function NewPasswordFields({
+  name,
+  label,
+  confirmLabel,
+  fields,
+  autoFocus = false,
+}: {
+  name: string;
+  label: string;
+  confirmLabel: string;
+  fields: Partial<Record<string, string>>;
+  autoFocus?: boolean;
+}) {
+  const [password, setPassword] = useState('');
+  const [confirmation, setConfirmation] = useState('');
+  return (
+    <>
+      <TextField
+        label={label}
+        name={name}
+        type="password"
+        autoComplete="new-password"
+        value={password}
+        onChange={(event) => {
+          setPassword(event.target.value);
+        }}
+        error={fields[name]}
+        autoFocus={autoFocus}
+        required
+        after={
+          // Shown from the first character: an empty field is not an error yet.
+          password !== '' && (
+            <Checklist
+              items={PASSWORD_RULES.map((rule) => ({
+                label: rule.labelFr,
+                met: rule.test(password),
+              }))}
+            />
+          )
+        }
+      />
+      <TextField
+        label={confirmLabel}
+        name="confirmPassword"
+        type="password"
+        autoComplete="new-password"
+        value={confirmation}
+        onChange={(event) => {
+          setConfirmation(event.target.value);
+        }}
+        // Once typed, the live message below already says whether it matches.
+        error={confirmation === '' ? fields.confirmPassword : undefined}
+        required
+        after={
+          confirmation !== '' && (
+            <Checklist
+              items={[
+                confirmation === password
+                  ? { label: 'Les mots de passe correspondent', met: true }
+                  : { label: 'Les mots de passe ne correspondent pas', met: false },
+              ]}
+            />
+          )
+        }
+      />
+    </>
   );
 }
 
@@ -190,23 +286,21 @@ export function AuthForm({
         error={fields.phone}
         required
       />
-      <TextField
-        label="Mot de passe"
-        name="password"
-        type="password"
-        autoComplete={mode === 'login' ? 'current-password' : 'new-password'}
-        hint={mode === 'register' ? '8 caractères minimum.' : undefined}
-        error={fields.password}
-        required
-      />
-      {mode === 'register' && (
+      {mode === 'login' ? (
         <TextField
-          label="Confirmer le mot de passe"
-          name="confirmPassword"
+          label="Mot de passe"
+          name="password"
           type="password"
-          autoComplete="new-password"
-          error={fields.confirmPassword}
+          autoComplete="current-password"
+          error={fields.password}
           required
+        />
+      ) : (
+        <NewPasswordFields
+          name="password"
+          label="Mot de passe"
+          confirmLabel="Confirmer le mot de passe"
+          fields={fields}
         />
       )}
       <SubmitButton pendingLabel={mode === 'login' ? 'Connexion…' : 'Création du compte…'}>
@@ -772,22 +866,11 @@ export function ChangePasswordButton({ action }: { action: FormAction }) {
                 autoFocus
                 required
               />
-              <TextField
-                label="Nouveau mot de passe"
+              <NewPasswordFields
                 name="newPassword"
-                type="password"
-                autoComplete="new-password"
-                hint="8 caractères minimum."
-                error={fields.newPassword}
-                required
-              />
-              <TextField
-                label="Confirmer le nouveau mot de passe"
-                name="confirmPassword"
-                type="password"
-                autoComplete="new-password"
-                error={fields.confirmPassword}
-                required
+                label="Nouveau mot de passe"
+                confirmLabel="Confirmer le nouveau mot de passe"
+                fields={fields}
               />
               <p className="label">
                 Vous serez déconnecté de tous vos appareils et devrez vous reconnecter.

@@ -14,7 +14,7 @@ afterAll(async () => {
   await ctx.close();
 });
 
-const PASSWORD = 'motdepasse-solide';
+const PASSWORD = 'Motdepasse-solide1';
 const MINUTE = 60_000;
 const DAY = 86_400_000;
 
@@ -95,7 +95,17 @@ describe('registration', () => {
     const { response } = await register({ phone: '123', password: 'court', displayName: 'A' });
     expect(response.statusCode).toBe(400);
     const paths = response.json<{ errors: { path: string }[] }>().errors.map((e) => e.path);
-    expect(paths.sort()).toEqual(['body.displayName', 'body.password', 'body.phone']);
+    // A weak password breaks several rules, each reported on the same field.
+    expect([...new Set(paths)].sort()).toEqual(['body.displayName', 'body.password', 'body.phone']);
+  });
+
+  it('refuses a password without an uppercase letter, a lowercase letter and a digit', async () => {
+    for (const password of ['motdepasse-1', 'MOTDEPASSE-1', 'Motdepasse-sans', 'Court1']) {
+      const { response } = await register({ password });
+      expect(response.statusCode).toBe(400);
+    }
+    const { response } = await register({ password: 'Motdepasse-1' });
+    expect(response.statusCode).toBe(201);
   });
 });
 
@@ -258,7 +268,7 @@ describe('profile and password', () => {
     const { tokens } = await registered();
     const response = await authed('POST', '/api/v1/me/password', tokens.accessToken, {
       currentPassword: 'pas-le-bon',
-      newPassword: 'nouveau-mot-de-passe',
+      newPassword: 'Nouveau-mot-de-passe1',
     });
     expect(response.statusCode).toBe(422);
     expect(response.json()).toMatchObject({ code: 'INVALID_CREDENTIALS' });
@@ -270,14 +280,14 @@ describe('profile and password', () => {
 
     const response = await authed('POST', '/api/v1/me/password', laptop.accessToken, {
       currentPassword: PASSWORD,
-      newPassword: 'nouveau-mot-de-passe',
+      newPassword: 'Nouveau-mot-de-passe1',
     });
     expect(response.statusCode).toBe(204);
 
     expect((await me(laptop.accessToken)).statusCode).toBe(200);
     expect((await me(phoneSession.accessToken)).json()).toMatchObject({ code: 'SESSION_REVOKED' });
     expect((await login(phone)).statusCode).toBe(401);
-    expect((await login(phone, 'nouveau-mot-de-passe')).statusCode).toBe(200);
+    expect((await login(phone, 'Nouveau-mot-de-passe1')).statusCode).toBe(200);
   });
 
   it('changes the login phone number after checking the password', async () => {

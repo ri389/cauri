@@ -1,6 +1,6 @@
 import { expect, test, type Browser, type Page } from '@playwright/test';
 
-const PASSWORD = 'e2e-password-cauri';
+const PASSWORD = 'E2e-password-cauri';
 
 /** A 40×30 PNG, enough to go through the whole photo pipeline. */
 const SAMPLE_PNG =
@@ -130,13 +130,27 @@ test('sign-up asks for the password twice', async ({ page }) => {
   await page.goto('/connexion?mode=inscription');
   await page.getByLabel('Nom affiché').fill('Codjo Test');
   await page.getByLabel('Numéro de téléphone').fill(randomPhone());
+  // Each condition turns green as soon as it is met.
+  const rule = (name: string) => page.getByRole('listitem').filter({ hasText: name });
+  // Nothing before typing.
+  await expect(rule('Un chiffre')).toHaveCount(0);
+  await page.getByLabel('Mot de passe', { exact: true }).fill('motdepasse');
+  await expect(rule('8 caractères minimum')).toHaveClass(/text-ok/);
+  await expect(rule('Une minuscule')).toHaveClass(/text-ok/);
+  await expect(rule('Une majuscule')).toHaveClass(/text-late/);
+  await expect(rule('Un chiffre')).toHaveClass(/text-late/);
   await page.getByLabel('Mot de passe', { exact: true }).fill(PASSWORD);
+  await expect(rule('Une majuscule')).toHaveClass(/text-ok/);
+  await expect(rule('Un chiffre')).toHaveClass(/text-ok/);
   await page.getByLabel('Confirmer le mot de passe').fill('autre-mot-de-passe');
+  await expect(rule('Les mots de passe ne correspondent pas')).toHaveClass(/text-late/);
   await page.getByRole('button', { name: 'Créer mon compte' }).click();
-  await expect(page.getByText('Les deux mots de passe ne correspondent pas.')).toBeVisible();
+  await expect(page.getByText('Vérifiez les champs signalés.')).toBeVisible();
   // What was typed is kept: only the confirmation needs fixing.
   await expect(page.getByLabel('Nom affiché')).toHaveValue('Codjo Test');
   await page.getByLabel('Confirmer le mot de passe').fill(PASSWORD);
+  await expect(rule('Les mots de passe correspondent')).toHaveClass(/text-ok/);
+  await page.screenshot({ path: 'test-results/inscription.png', fullPage: true });
   await page.getByRole('button', { name: 'Créer mon compte' }).click();
   await expect(page.getByRole('heading', { name: 'Bonjour, Codjo' })).toBeVisible();
 });
@@ -193,15 +207,14 @@ test('the profile is edited through dialogs', async ({ page }) => {
   await page.getByRole('button', { name: 'Changer mon mot de passe' }).click();
   const passwordDialog = page.getByRole('dialog', { name: 'Changer mon mot de passe' });
   await passwordDialog.getByLabel('Mot de passe actuel').fill(PASSWORD);
-  await passwordDialog.getByLabel('Nouveau mot de passe', { exact: true }).fill('nouveau-secret-1');
-  await passwordDialog.getByLabel('Confirmer le nouveau mot de passe').fill('nouveau-secret-2');
+  await passwordDialog.getByLabel('Nouveau mot de passe', { exact: true }).fill('Nouveau-secret-1');
+  await passwordDialog.getByLabel('Confirmer le nouveau mot de passe').fill('Nouveau-secret-2');
   await page.screenshot({ path: 'test-results/profil-mot-de-passe.png' });
   await passwordDialog.getByRole('button', { name: 'Changer le mot de passe' }).click();
-  await expect(
-    passwordDialog.getByText('Les deux mots de passe ne correspondent pas.'),
-  ).toBeVisible();
+  await expect(passwordDialog.getByText('Les mots de passe ne correspondent pas')).toBeVisible();
+  await expect(passwordDialog.getByText('Vérifiez les champs signalés.')).toBeVisible();
 
-  await passwordDialog.getByLabel('Confirmer le nouveau mot de passe').fill('nouveau-secret-1');
+  await passwordDialog.getByLabel('Confirmer le nouveau mot de passe').fill('Nouveau-secret-1');
   await passwordDialog.getByRole('button', { name: 'Changer le mot de passe' }).click();
   await expect(page).toHaveURL(/\/connexion$/);
   await expectToast(page, 'Mot de passe changé');

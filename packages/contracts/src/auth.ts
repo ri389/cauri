@@ -7,11 +7,42 @@ export type ClientType = (typeof CLIENT_TYPES)[number];
 export const PASSWORD_MIN_LENGTH = 8;
 export const PASSWORD_MAX_LENGTH = 128;
 
+/**
+ * What a new password must contain, shared by the API (validation) and the
+ * clients (live checklist under the field). Login accepts any password.
+ */
+export const PASSWORD_RULES = [
+  {
+    id: 'length',
+    labelFr: `${PASSWORD_MIN_LENGTH} caractères minimum`,
+    test: (value: string) => value.length >= PASSWORD_MIN_LENGTH,
+  },
+  { id: 'uppercase', labelFr: 'Une majuscule', test: (value: string) => /\p{Lu}/u.test(value) },
+  { id: 'lowercase', labelFr: 'Une minuscule', test: (value: string) => /\p{Ll}/u.test(value) },
+  { id: 'digit', labelFr: 'Un chiffre', test: (value: string) => /\d/.test(value) },
+] as const;
+export type PasswordRuleId = (typeof PASSWORD_RULES)[number]['id'];
+
+/** The rules a password does not meet yet (empty when it is acceptable). */
+export function unmetPasswordRules(value: string): PasswordRuleId[] {
+  return PASSWORD_RULES.filter((rule) => !rule.test(value)).map((rule) => rule.id);
+}
+
 export const passwordSchema = z
   .string()
-  .min(PASSWORD_MIN_LENGTH)
   .max(PASSWORD_MAX_LENGTH)
-  .meta({ description: `${PASSWORD_MIN_LENGTH} to ${PASSWORD_MAX_LENGTH} characters` });
+  .superRefine((value, context) => {
+    for (const rule of unmetPasswordRules(value)) {
+      context.addIssue({
+        code: 'custom',
+        message: `Password rule not met: ${rule}`,
+        params: { rule },
+      });
+    }
+  })
+  .meta({
+    description: `${PASSWORD_MIN_LENGTH} to ${PASSWORD_MAX_LENGTH} characters, with an uppercase letter, a lowercase letter and a digit`,
+  });
 
 export const displayNameSchema = displayTextSchema(2, 60).meta({
   description: 'Name shown to the other members',

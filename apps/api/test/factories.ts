@@ -63,7 +63,7 @@ export async function signUp(ctx: TestContext, displayName = 'Membre'): Promise<
   const response = await ctx.app.inject({
     method: 'POST',
     url: '/api/v1/auth/register',
-    payload: { phone, password: 'motdepasse-solide', displayName },
+    payload: { phone, password: 'Motdepasse-solide1', displayName },
   });
   expect(response.statusCode).toBe(201);
   const { user, tokens } = authResponseSchema.parse(response.json());
@@ -81,7 +81,7 @@ export async function signIn(ctx: TestContext, user: TestUser): Promise<TestUser
   const response = await ctx.app.inject({
     method: 'POST',
     url: '/api/v1/auth/login',
-    payload: { phone: user.phone, password: 'motdepasse-solide' },
+    payload: { phone: user.phone, password: 'Motdepasse-solide1' },
   });
   expect(response.statusCode).toBe(200);
   const { tokens } = authResponseSchema.parse(response.json());

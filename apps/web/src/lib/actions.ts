@@ -12,8 +12,8 @@ export const NETWORK_ERROR = 'Connexion impossible. Vérifiez votre réseau, pui
 /** French messages for invalid fields, by field name. */
 const FIELD_MESSAGES: Readonly<Record<string, string>> = {
   phone: 'Entrez un numéro béninois valide, par exemple 01 97 00 00 01.',
-  password: 'Le mot de passe doit contenir au moins 8 caractères.',
-  newPassword: 'Le mot de passe doit contenir au moins 8 caractères.',
+  password: 'Le mot de passe ne remplit pas toutes les conditions ci-dessus.',
+  newPassword: 'Le mot de passe ne remplit pas toutes les conditions ci-dessus.',
   currentPassword: 'Entrez votre mot de passe actuel.',
   displayName: 'Entrez un nom de 2 à 60 caractères.',
   firstName: 'Entrez votre prénom.',
