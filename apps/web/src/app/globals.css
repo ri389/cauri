@@ -2,7 +2,7 @@
 
 /* Design tokens, taken from the validated mockup. */
 @theme {
-  --font-sans: var(--font-inter), system-ui, sans-serif;
+  --font-sans: var(--font-poppins), system-ui, sans-serif;
 
   --color-ink: #15201c;
   --color-ink-soft: #34413b;
@@ -69,7 +69,7 @@
     @apply font-bold tabular-nums;
   }
   .big-amount {
-    @apply m-0 text-[30px] font-extrabold tracking-tight tabular-nums;
+    @apply m-0 text-[30px] font-bold tabular-nums;
   }
   .title {
     @apply m-0 text-xl font-bold tracking-tight;
@@ -98,11 +98,7 @@
   }
 
   .pill {
-    @apply inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[13px] font-semibold whitespace-nowrap;
-  }
-  .pill::before {
-    content: '';
-    @apply size-[7px] rounded-full bg-current;
+    @apply inline-flex items-center rounded-full px-2.5 py-1 text-[13px] font-semibold whitespace-nowrap;
   }
   .pill-ok {
     @apply bg-ok-soft text-ok;
