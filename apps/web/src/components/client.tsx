@@ -1,8 +1,14 @@
 'use client';
 
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { createContext, use, useEffect, useRef, useState, type ReactNode } from 'react';
 import { useFormStatus } from 'react-dom';
 import { CheckIcon, CopyIcon } from './icons';
+
+/**
+ * Pending state of the enclosing form, when it is submitted from JavaScript
+ * (see `useActionForm`); `useFormStatus` only sees `action`-prop submissions.
+ */
+export const PendingContext = createContext<boolean | null>(null);
 
 /** Submit button that disables itself while the action runs (no double submit). */
 export function SubmitButton({
@@ -20,7 +26,8 @@ export function SubmitButton({
   name?: string;
   value?: string;
 }) {
-  const { pending } = useFormStatus();
+  const status = useFormStatus();
+  const pending = use(PendingContext) ?? status.pending;
   return (
     <button
       type="submit"

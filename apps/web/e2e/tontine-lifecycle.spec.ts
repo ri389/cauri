@@ -119,3 +119,37 @@ test('signed-out visitors are sent to the login page', async ({ page }) => {
   await page.goto('/profil');
   await expect(page).toHaveURL(/\/connexion\?suivant=%2Fprofil/);
 });
+
+test('the profile is edited through dialogs', async ({ page }) => {
+  await page.goto('/connexion?mode=inscription');
+  await register(page, 'Kossi Adjovi', randomPhone());
+  await page.getByRole('link', { name: 'Profil' }).first().click();
+
+  // Values are shown as text; the pencil opens a dialog with the field.
+  await expect(page.getByRole('textbox')).toHaveCount(0);
+  await page.getByRole('button', { name: 'Modifier : prénom' }).click();
+  const nameDialog = page.getByRole('dialog', { name: 'Modifier prénom' });
+  await nameDialog.getByLabel('Prénom').fill('Kossiwa');
+  await nameDialog.getByRole('button', { name: 'Enregistrer' }).click();
+  await expectToast(page, 'Nom enregistré');
+  await expect(nameDialog).toBeHidden();
+  await expect(page.getByRole('heading', { name: 'Kossiwa Adjovi' })).toBeVisible();
+  await page.screenshot({ path: 'test-results/profil.png' });
+
+  // The new password must be confirmed.
+  await page.getByRole('button', { name: 'Changer mon mot de passe' }).click();
+  const passwordDialog = page.getByRole('dialog', { name: 'Changer mon mot de passe' });
+  await passwordDialog.getByLabel('Mot de passe actuel').fill(PASSWORD);
+  await passwordDialog.getByLabel('Nouveau mot de passe', { exact: true }).fill('nouveau-secret-1');
+  await passwordDialog.getByLabel('Confirmer le nouveau mot de passe').fill('nouveau-secret-2');
+  await page.screenshot({ path: 'test-results/profil-mot-de-passe.png' });
+  await passwordDialog.getByRole('button', { name: 'Changer le mot de passe' }).click();
+  await expect(
+    passwordDialog.getByText('Les deux mots de passe ne correspondent pas.'),
+  ).toBeVisible();
+
+  await passwordDialog.getByLabel('Confirmer le nouveau mot de passe').fill('nouveau-secret-1');
+  await passwordDialog.getByRole('button', { name: 'Changer le mot de passe' }).click();
+  await expect(page).toHaveURL(/\/connexion$/);
+  await expectToast(page, 'Mot de passe changé');
+});

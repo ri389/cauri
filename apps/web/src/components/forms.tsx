@@ -2,13 +2,60 @@
 
 import { PAYMENT_METHODS } from '@cauri/domain';
 import { paymentMethodLabelsFr } from '@cauri/contracts';
-import { useActionState, useState, type ReactNode } from 'react';
+import {
+  startTransition,
+  useActionState,
+  useCallback,
+  useEffect,
+  useId,
+  useRef,
+  useState,
+  type ReactNode,
+} from 'react';
 import type { ActionState, FormAction } from '@/lib/action-state';
-import { DaysRange, SubmitButton } from './client';
-import { ArrowDownIcon, ArrowUpIcon } from './icons';
+import { DaysRange, PendingContext, SubmitButton } from './client';
+import { ArrowDownIcon, ArrowUpIcon, CloseIcon, LockIcon, PencilIcon } from './icons';
 import { FieldError, FormError } from './ui';
 
 const INITIAL: ActionState = {};
+
+/**
+ * Binds a form to a server action. With JavaScript the submission goes
+ * through `onSubmit`, which keeps what the user typed when the action answers
+ * with an error (React resets a form posted through its `action` prop). The
+ * `action` prop stays for browsers that have not loaded the script yet.
+ */
+function useActionForm(action: FormAction, confirm?: string) {
+  const [state, formAction, pending] = useActionState(action, INITIAL);
+  const onSubmit = (event: React.SubmitEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (confirm && !window.confirm(confirm)) return;
+    const { submitter } = event.nativeEvent;
+    const data = new FormData(event.currentTarget, submitter);
+    startTransition(() => {
+      formAction(data);
+    });
+  };
+  return { state, pending, props: { action: formAction, onSubmit } };
+}
+
+function Form({
+  form,
+  className,
+  noValidate,
+  children,
+}: {
+  form: ReturnType<typeof useActionForm>;
+  className?: string;
+  noValidate?: boolean;
+  children: ReactNode;
+}) {
+  return (
+    <form {...form.props} className={className} noValidate={noValidate}>
+      <PendingContext value={form.pending}>{children}</PendingContext>
+    </form>
+  );
+}
 
 /** A form posting to a server action, with its error shown above the content. */
 export function ActionForm({
@@ -23,18 +70,12 @@ export function ActionForm({
   /** Asks before submitting, for actions that cannot be undone. */
   confirm?: string;
 }) {
-  const [state, formAction] = useActionState(action, INITIAL);
+  const form = useActionForm(action, confirm);
   return (
-    <form
-      action={formAction}
-      className={className}
-      onSubmit={(event) => {
-        if (confirm && !window.confirm(confirm)) event.preventDefault();
-      }}
-    >
-      <FormError message={state.error} />
+    <Form form={form} className={className}>
+      <FormError message={form.state.error} />
       {children}
-    </form>
+    </Form>
   );
 }
 
@@ -50,18 +91,31 @@ function TextField({
   error?: string | undefined;
   hint?: string;
 } & React.InputHTMLAttributes<HTMLInputElement>) {
+  const id = useId();
+  const note = error ?? hint;
   return (
-    <label className="field">
-      {label}
+    <div className="field">
+      <label htmlFor={id}>{label}</label>
       <input
+        id={id}
         name={name}
         className={`input ${error ? 'border-late!' : ''}`}
         aria-invalid={error ? true : undefined}
+        aria-describedby={note ? `${id}-note` : undefined}
         {...input}
       />
-      {hint && !error && <span className="label font-normal">{hint}</span>}
-      <FieldError message={error} />
-    </label>
+      {error ? (
+        <span id={`${id}-note`} className="text-[13px] font-medium text-late">
+          {error}
+        </span>
+      ) : (
+        hint && (
+          <span id={`${id}-note`} className="label font-normal">
+            {hint}
+          </span>
+        )
+      )}
+    </div>
   );
 }
 
@@ -74,10 +128,11 @@ export function AuthForm({
   action: FormAction;
   next: string;
 }) {
-  const [state, formAction] = useActionState(action, INITIAL);
+  const form = useActionForm(action);
+  const { state } = form;
   const fields = state.fields ?? {};
   return (
-    <form action={formAction} className="flex flex-col gap-4" noValidate>
+    <Form form={form} className="flex flex-col gap-4" noValidate>
       <FormError message={state.error} />
       <input type="hidden" name="suivant" value={next} />
       {mode === 'register' && (
@@ -113,7 +168,7 @@ export function AuthForm({
       <SubmitButton pendingLabel={mode === 'login' ? 'Connexion…' : 'Création du compte…'}>
         {mode === 'login' ? 'Se connecter' : 'Créer mon compte'}
       </SubmitButton>
-    </form>
+    </Form>
   );
 }
 
@@ -126,7 +181,8 @@ function groupDigits(value: string): string {
 }
 
 export function CreateTontineForm({ action, today }: { action: FormAction; today: string }) {
-  const [state, formAction] = useActionState(action, INITIAL);
+  const form = useActionForm(action);
+  const { state } = form;
   const fields = state.fields ?? {};
   const [amount, setAmount] = useState('');
   const [frequency, setFrequency] = useState<'WEEKLY' | 'MONTHLY'>('MONTHLY');
@@ -134,7 +190,7 @@ export function CreateTontineForm({ action, today }: { action: FormAction; today
   const value = Number(amount.replace(/\D/g, '')) || 0;
 
   return (
-    <form action={formAction} className="flex flex-col gap-[18px]" noValidate>
+    <Form form={form} className="flex flex-col gap-[18px]" noValidate>
       <FormError message={state.error} />
       <TextField
         label="Nom de la tontine"
@@ -260,7 +316,7 @@ export function CreateTontineForm({ action, today }: { action: FormAction; today
       </div>
 
       <SubmitButton pendingLabel="Création…">Créer la tontine</SubmitButton>
-    </form>
+    </Form>
   );
 }
 
@@ -309,10 +365,11 @@ export function PaymentForm({
   submitLabel: string;
   hint?: string;
 }) {
-  const [state, formAction] = useActionState(action, INITIAL);
+  const form = useActionForm(action);
+  const { state } = form;
   const fields = state.fields ?? {};
   return (
-    <form action={formAction} className="flex flex-col gap-4">
+    <Form form={form} className="flex flex-col gap-4">
       <FormError message={state.error} />
       <input type="hidden" name="idempotencyKey" value={idempotencyKey} />
       <PaymentMethodField />
@@ -329,7 +386,7 @@ export function PaymentForm({
       />
       {hint && <p className="label text-sm">{hint}</p>}
       <SubmitButton pendingLabel="Envoi…">{submitLabel}</SubmitButton>
-    </form>
+    </Form>
   );
 }
 
@@ -342,12 +399,14 @@ export function ReviewButtons({
   rejectAction: FormAction;
 }) {
   const [rejecting, setRejecting] = useState(false);
-  const [confirmState, confirm] = useActionState(confirmAction, INITIAL);
-  const [rejectState, reject] = useActionState(rejectAction, INITIAL);
+  const confirmForm = useActionForm(confirmAction);
+  const rejectForm = useActionForm(rejectAction);
+  const confirmState = confirmForm.state;
+  const rejectState = rejectForm.state;
 
   if (rejecting) {
     return (
-      <form action={reject} className="flex flex-col gap-2.5 rounded-xl bg-late-soft p-3">
+      <Form form={rejectForm} className="flex flex-col gap-2.5 rounded-xl bg-late-soft p-3">
         <FormError message={rejectState.error} />
         <label className="field text-late-deep">
           Motif du rejet (obligatoire)
@@ -375,11 +434,11 @@ export function ReviewButtons({
             Rejeter
           </SubmitButton>
         </div>
-      </form>
+      </Form>
     );
   }
   return (
-    <form action={confirm} className="flex flex-col gap-2">
+    <Form form={confirmForm} className="flex flex-col gap-2">
       <FormError message={confirmState.error} />
       <div className="grid grid-cols-2 gap-2">
         <button
@@ -395,7 +454,7 @@ export function ReviewButtons({
           Confirmer
         </SubmitButton>
       </div>
-    </form>
+    </Form>
   );
 }
 
@@ -459,48 +518,186 @@ export function PayoutOrderEditor({
   );
 }
 
-export function ProfileNameForm({ action, name }: { action: FormAction; name: string }) {
-  const [state, formAction] = useActionState(action, INITIAL);
+/** A modal dialog: a bottom sheet on phones, centered on larger screens. */
+function Dialog({
+  dialogRef,
+  title,
+  children,
+}: {
+  dialogRef: React.RefObject<HTMLDialogElement | null>;
+  title: string;
+  children: ReactNode;
+}) {
+  const titleId = useId();
   return (
-    <form action={formAction} className="card">
-      <FormError message={state.error} />
-      <TextField
-        label="Nom affiché"
-        name="displayName"
-        defaultValue={name}
-        error={state.fields?.displayName}
-        required
-      />
-      <SubmitButton className="btn btn-secondary">Enregistrer</SubmitButton>
-    </form>
+    <dialog
+      ref={dialogRef}
+      aria-labelledby={titleId}
+      className="mx-auto mt-auto mb-0 w-full max-w-none rounded-t-2xl border-0 bg-white p-0 text-ink shadow-xl backdrop:bg-ink/50 sm:m-auto sm:max-w-[440px] sm:rounded-2xl"
+    >
+      <div className="flex flex-col gap-4 p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))]">
+        <div className="flex items-center justify-between gap-2">
+          <h2 id={titleId} className="title text-lg">
+            {title}
+          </h2>
+          <button
+            type="button"
+            className="btn btn-neutral min-h-11 px-2.5"
+            aria-label="Fermer"
+            onClick={() => dialogRef.current?.close()}
+          >
+            <CloseIcon size={20} />
+          </button>
+        </div>
+        {children}
+      </div>
+    </dialog>
   );
 }
 
-export function PasswordForm({ action }: { action: FormAction }) {
-  const [state, formAction] = useActionState(action, INITIAL);
-  const fields = state.fields ?? {};
+/**
+ * Opens a dialog; its content is remounted at each opening, so a form starts
+ * again from the saved values, without the errors of the last attempt.
+ */
+function useDialog() {
+  const ref = useRef<HTMLDialogElement>(null);
+  const [session, setSession] = useState(0);
+  const open = () => {
+    setSession((value) => value + 1);
+    ref.current?.showModal();
+  };
+  const close = useCallback(() => ref.current?.close(), []);
+  return { ref, session, open, close };
+}
+
+function DialogForm({
+  action,
+  onDone,
+  children,
+}: {
+  action: FormAction;
+  onDone: () => void;
+  children: (fields: Partial<Record<string, string>>) => ReactNode;
+}) {
+  const form = useActionForm(action);
+  const { state } = form;
+  useEffect(() => {
+    if (state.ok) onDone();
+  }, [state, onDone]);
   return (
-    <form action={formAction} className="card">
-      <strong>Changer le mot de passe</strong>
+    <Form form={form} className="flex flex-col gap-4" noValidate>
       <FormError message={state.error} />
-      <TextField
-        label="Mot de passe actuel"
-        name="currentPassword"
-        type="password"
-        autoComplete="current-password"
-        error={fields.currentPassword}
-        required
-      />
-      <TextField
-        label="Nouveau mot de passe"
-        name="newPassword"
-        type="password"
-        autoComplete="new-password"
-        hint="8 caractères minimum. Vos autres appareils seront déconnectés."
-        error={fields.newPassword}
-        required
-      />
-      <SubmitButton className="btn btn-secondary">Changer le mot de passe</SubmitButton>
-    </form>
+      {children(state.fields ?? {})}
+    </Form>
+  );
+}
+
+/** One profile field, shown as text with a pencil that opens its edit dialog. */
+export function EditableField({
+  label,
+  value,
+  name,
+  hidden,
+  action,
+  autoComplete,
+}: {
+  label: string;
+  value: string;
+  /** Form field name of the value. */
+  name: string;
+  /** The other fields the action needs, sent unchanged. */
+  hidden: Readonly<Record<string, string>>;
+  action: FormAction;
+  autoComplete?: string;
+}) {
+  const dialog = useDialog();
+  return (
+    <div className="flex items-center gap-3 py-3">
+      <div className="flex min-w-0 grow flex-col">
+        <span className="label">{label}</span>
+        <span className="truncate text-[17px] font-medium">{value || '—'}</span>
+      </div>
+      <button
+        type="button"
+        className="btn btn-neutral min-h-11 px-2.5"
+        aria-label={`Modifier : ${label.toLocaleLowerCase('fr')}`}
+        onClick={dialog.open}
+      >
+        <PencilIcon size={20} />
+      </button>
+      <Dialog dialogRef={dialog.ref} title={`Modifier ${label.toLocaleLowerCase('fr')}`}>
+        <DialogForm key={dialog.session} action={action} onDone={dialog.close}>
+          {(fields) => (
+            <>
+              {Object.entries(hidden).map(([key, hiddenValue]) => (
+                <input key={key} type="hidden" name={key} value={hiddenValue} />
+              ))}
+              <TextField
+                label={label}
+                name={name}
+                defaultValue={value}
+                autoComplete={autoComplete}
+                maxLength={60}
+                error={fields[name]}
+                autoFocus
+                required
+              />
+              <SubmitButton pendingLabel="Enregistrement…">Enregistrer</SubmitButton>
+            </>
+          )}
+        </DialogForm>
+      </Dialog>
+    </div>
+  );
+}
+
+/** "Changer mon mot de passe": current password, new one, then confirmation. */
+export function ChangePasswordButton({ action }: { action: FormAction }) {
+  const dialog = useDialog();
+  return (
+    <>
+      <button type="button" className="btn btn-secondary w-full" onClick={dialog.open}>
+        <LockIcon size={20} />
+        Changer mon mot de passe
+      </button>
+      <Dialog dialogRef={dialog.ref} title="Changer mon mot de passe">
+        <DialogForm key={dialog.session} action={action} onDone={dialog.close}>
+          {(fields) => (
+            <>
+              <TextField
+                label="Mot de passe actuel"
+                name="currentPassword"
+                type="password"
+                autoComplete="current-password"
+                error={fields.currentPassword}
+                autoFocus
+                required
+              />
+              <TextField
+                label="Nouveau mot de passe"
+                name="newPassword"
+                type="password"
+                autoComplete="new-password"
+                hint="8 caractères minimum."
+                error={fields.newPassword}
+                required
+              />
+              <TextField
+                label="Confirmer le nouveau mot de passe"
+                name="confirmPassword"
+                type="password"
+                autoComplete="new-password"
+                error={fields.confirmPassword}
+                required
+              />
+              <p className="label">
+                Vous serez déconnecté de tous vos appareils et devrez vous reconnecter.
+              </p>
+              <SubmitButton pendingLabel="Changement…">Changer le mot de passe</SubmitButton>
+            </>
+          )}
+        </DialogForm>
+      </Dialog>
+    </>
   );
 }

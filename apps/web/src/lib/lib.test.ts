@@ -8,6 +8,8 @@ import {
   dueTone,
   firstName,
   initials,
+  joinName,
+  splitName,
   percent,
   plural,
   tontineBadge,
@@ -87,6 +89,16 @@ describe('format', () => {
     expect(initials('bio')).toBe('BI');
     expect(initials('  ')).toBe('');
     expect(firstName(' Fifamè Zinsou')).toBe('Fifamè');
+  });
+
+  it('splits a display name into first and last name, and joins them back', () => {
+    expect(splitName('Akossiwa Ayélé Agbodjan')).toEqual({
+      firstName: 'Akossiwa',
+      lastName: 'Ayélé Agbodjan',
+    });
+    expect(splitName(' Bio ')).toEqual({ firstName: 'Bio', lastName: '' });
+    expect(joinName(' Akossiwa ', 'Ayélé   Agbodjan')).toBe('Akossiwa Ayélé Agbodjan');
+    expect(joinName('Bio', '')).toBe('Bio');
   });
 
   it('maps statuses to tones and labels', () => {

@@ -38,6 +38,22 @@ export function initials(name: string): string {
   return letters.join('').toLocaleUpperCase('fr');
 }
 
+/**
+ * The API stores one display name; the profile edits it as first name + last
+ * name. The first word is the first name, the rest the last name.
+ */
+export function splitName(displayName: string): { firstName: string; lastName: string } {
+  const [firstName = '', ...rest] = displayName.trim().split(/\s+/);
+  return { firstName, lastName: rest.join(' ') };
+}
+
+export function joinName(firstName: string, lastName: string): string {
+  return [firstName, lastName]
+    .map((part) => part.trim().replace(/\s+/g, ' '))
+    .filter(Boolean)
+    .join(' ');
+}
+
 /** First name only, for compact sentences ("Bio a déclaré…"). */
 export function firstName(name: string): string {
   return name.trim().split(/\s+/)[0] ?? name;
