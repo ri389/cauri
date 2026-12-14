@@ -51,6 +51,7 @@ describe('paths', () => {
     expect(isPublicPath('/connexion')).toBe(true);
     expect(isPublicPath('/rejoindre/abc')).toBe(true);
     expect(isPublicPath('/a-propos')).toBe(true);
+    expect(isPublicPath('/mot-de-passe-oublie')).toBe(true);
     expect(isPublicPath('/rejoindre-pas')).toBe(false);
     expect(isPublicPath('/')).toBe(false);
   });

@@ -50,7 +50,9 @@ function MemberRows({
                 {member.displayName}
                 {me && <span className="font-normal text-muted"> (vous)</span>}
               </span>
-              <span className="label tabular-nums">{formatPhone(member.phone)}</span>
+              {member.phone !== null && (
+                <span className="label tabular-nums">{formatPhone(member.phone)}</span>
+              )}
             </span>
             {member.role === 'ORGANIZER' ? (
               <Pill tone="info">Organisateur·rice</Pill>

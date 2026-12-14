@@ -1,0 +1,80 @@
+import { formatPhone, phoneSchema } from '@cauri/contracts';
+import Link from 'next/link';
+import { requestPasswordReset, resetPassword } from '@/app/actions/auth';
+import { SubmitButton } from '@/components/client';
+import { ActionForm, ResetPasswordForm, ResetRequestForm } from '@/components/forms';
+import { BackIcon } from '@/components/icons';
+import { CauriMark } from '@/components/ui';
+
+export const metadata = { title: 'Mot de passe oublié' };
+
+/**
+ * Forgotten password, in two steps on the same page: the phone number, then
+ * (with `?numero=`) the code received by SMS and the new password.
+ */
+export default async function ForgotPasswordPage({
+  searchParams,
+}: {
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) {
+  const { numero } = await searchParams;
+  const parsed = phoneSchema.safeParse(typeof numero === 'string' ? numero : '');
+  const phone = parsed.success ? parsed.data : null;
+
+  return (
+    <main className="mx-auto flex min-h-dvh w-full max-w-[440px] flex-col justify-center gap-6 px-5 py-10">
+      <div className="flex flex-col items-center gap-3 text-center">
+        <CauriMark size={56} />
+        <h1 className="m-0 text-2xl font-extrabold tracking-tight">Mot de passe oublié</h1>
+        <p className="label text-base">
+          {phone === null ? (
+            'Nous vous envoyons un code par SMS pour choisir un nouveau mot de passe.'
+          ) : (
+            <>
+              Si un compte existe pour le{' '}
+              <strong className="whitespace-nowrap text-ink">{formatPhone(phone)}</strong>, un code
+              à 6 chiffres vient de lui être envoyé par SMS.
+            </>
+          )}
+        </p>
+      </div>
+
+      <div className="card gap-5 p-5">
+        {phone === null ? (
+          <ResetRequestForm action={requestPasswordReset} />
+        ) : (
+          <ResetPasswordForm action={resetPassword} phone={phone} />
+        )}
+      </div>
+
+      {phone !== null && (
+        <div className="flex flex-col items-center gap-1">
+          <ActionForm action={requestPasswordReset} className="flex flex-col items-center">
+            <input type="hidden" name="phone" value={phone} />
+            <input type="hidden" name="resend" value="1" />
+            <SubmitButton
+              className="btn min-h-11 bg-transparent px-3 text-[15px] text-brand hover:bg-brand-soft"
+              pendingLabel="Envoi…"
+            >
+              Renvoyer un code
+            </SubmitButton>
+          </ActionForm>
+          <Link
+            href="/mot-de-passe-oublie"
+            className="inline-flex min-h-11 items-center text-[15px] font-semibold"
+          >
+            Changer de numéro
+          </Link>
+        </div>
+      )}
+
+      <Link
+        href="/connexion"
+        className="inline-flex min-h-11 items-center justify-center gap-1 text-[15px] font-semibold no-underline"
+      >
+        <BackIcon size={18} />
+        Retour à la connexion
+      </Link>
+    </main>
+  );
+}

@@ -18,6 +18,8 @@ export const API_ONLY_ERROR_CODES = [
   'CONCURRENT_MODIFICATION',
   'RATE_LIMITED',
   'INVALID_IMAGE',
+  'RESET_CODE_INVALID',
+  'ACCOUNT_HAS_ACTIVE_TONTINES',
   'INTERNAL_ERROR',
 ] as const;
 
@@ -83,6 +85,10 @@ export const errorMessagesFr: Readonly<Record<ApiErrorCode, string>> = {
   NOT_FOUND: 'Élément introuvable.',
   INVALID_IMAGE:
     'Cette image est illisible. Choisissez une photo JPEG, PNG ou WebP de moins de 5 Mo.',
+  RESET_CODE_INVALID:
+    'Ce code est incorrect ou a expiré. Vérifiez le SMS reçu, ou demandez un nouveau code.',
+  ACCOUNT_HAS_ACTIVE_TONTINES:
+    'Vous faites encore partie d’une tontine en préparation ou en cours. Quittez-la, ou attendez qu’elle se termine, avant de supprimer votre compte.',
   INVITATION_INVALID: 'Ce lien d’invitation n’est plus valable.',
   ALREADY_MEMBER: 'Vous êtes déjà membre de cette tontine.',
   IDEMPOTENCY_KEY_REQUIRED: 'La requête est incomplète. Veuillez réessayer.',

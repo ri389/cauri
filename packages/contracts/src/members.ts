@@ -23,7 +23,8 @@ export const memberSchema = z
     membershipId: idSchema,
     userId: idSchema,
     displayName: z.string(),
-    phone: z.string(),
+    /** Null when the member has deleted their account. */
+    phone: z.string().nullable(),
     /** Null without a profile photo. */
     avatarUpdatedAt: timestampSchema.nullable(),
     role: z.enum(MEMBERSHIP_ROLES),

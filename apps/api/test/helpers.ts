@@ -3,6 +3,7 @@ import { buildApp, type App } from '../src/app.js';
 import { parseEnv } from '../src/config/env.js';
 import { createPrismaClient, type PrismaClient } from '../src/db/prisma.js';
 import type { Clock } from '../src/lib/clock.js';
+import type { SmsSender } from '../src/modules/auth/sms.js';
 import { testDatabaseUrls } from './database-urls.js';
 
 export const TEST_JWT_SECRET = 'test-secret-that-is-at-least-32-characters-long';
@@ -15,7 +16,7 @@ export interface TestContext {
 
 /** A full application wired to the test database, as the restricted app role. */
 export async function createTestContext(
-  options: { clock?: Clock; authRateLimitPerMinute?: number } = {},
+  options: { clock?: Clock; authRateLimitPerMinute?: number; sms?: SmsSender } = {},
 ): Promise<TestContext> {
   const env = parseEnv({
     NODE_ENV: 'test',
@@ -25,7 +26,12 @@ export async function createTestContext(
     AUTH_RATE_LIMIT_PER_MINUTE: String(options.authRateLimitPerMinute ?? 10_000),
   });
   const prisma = createPrismaClient(env.DATABASE_URL);
-  const app = await buildApp({ env, prisma, ...(options.clock ? { clock: options.clock } : {}) });
+  const app = await buildApp({
+    env,
+    prisma,
+    ...(options.clock ? { clock: options.clock } : {}),
+    ...(options.sms ? { sms: options.sms } : {}),
+  });
   return {
     app,
     prisma,
@@ -44,4 +50,20 @@ let phoneCounter = randomInt(0, 9_000_000);
 export function uniquePhone(): string {
   phoneCounter += 1;
   return `+229019${String(phoneCounter % 10_000_000).padStart(7, '0')}`;
+}
+
+/** Keeps the text messages the API "sends", to read the codes in tests. */
+export class FakeSms implements SmsSender {
+  readonly sent: { to: string; text: string }[] = [];
+
+  send(to: string, text: string): Promise<void> {
+    this.sent.push({ to, text });
+    return Promise.resolve();
+  }
+
+  /** The last code sent to a number. */
+  lastCode(to: string): string | undefined {
+    const message = this.sent.findLast((sms) => sms.to === to);
+    return /\b(\d{6})\b/.exec(message?.text ?? '')?.[1];
+  }
 }

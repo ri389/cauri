@@ -103,6 +103,25 @@ const FAQ: readonly { question: string; answer: ReactNode }[] = [
     ),
   },
   {
+    question: 'J’ai oublié mon mot de passe. Que faire ?',
+    answer: (
+      <p>
+        Sur la page de connexion, appuyez sur « Mot de passe oublié ? ». Vous recevez un code à 6
+        chiffres par SMS, valable 15 minutes, qui permet de choisir un nouveau mot de passe. Vos
+        autres appareils sont alors déconnectés.
+      </p>
+    ),
+  },
+  {
+    question: 'Comment supprimer mon compte ?',
+    answer: (
+      <p>
+        Depuis votre profil, avec « Supprimer mon compte ». C’est possible une fois que vous ne
+        faites plus partie d’aucune tontine en préparation ou en cours.
+      </p>
+    ),
+  },
+  {
     question: 'Combien de membres et quels montants ?',
     answer: (
       <p>
@@ -242,12 +261,18 @@ export default function AboutPage() {
           de mesure d’audience ni de publicité.
         </p>
 
-        <SubTitle>Conservation</SubTitle>
+        <SubTitle>Conservation et suppression</SubTitle>
         <p>
-          Le journal d’une tontine ne peut pas être modifié : les actions qui y sont inscrites, avec
-          le nom de leur auteur, y restent pour que chaque membre puisse vérifier l’historique. Vous
-          pouvez modifier votre nom, vos prénoms, votre numéro et votre photo à tout moment depuis
-          votre profil.
+          Vous pouvez modifier votre nom, vos prénoms, votre numéro et votre photo à tout moment
+          depuis votre profil, et y supprimer votre compte. La suppression efface votre nom, vos
+          prénoms, votre numéro, votre photo, votre mot de passe et vos sessions. Dans vos anciennes
+          tontines, vous apparaissez ensuite comme « Compte supprimé ».
+        </p>
+        <p>
+          Le journal d’une tontine, lui, ne peut pas être modifié : les actions qui y sont déjà
+          inscrites y restent, pour que chaque membre puisse vérifier l’historique. Un compte ne
+          peut pas être supprimé tant qu’il fait partie d’une tontine en préparation ou en cours,
+          car les autres membres en dépendent.
         </p>
       </Section>
 

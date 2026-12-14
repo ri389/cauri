@@ -2,8 +2,11 @@ import {
   authResponseSchema,
   changePasswordBodySchema,
   changePhoneBodySchema,
+  deleteAccountBodySchema,
   loginBodySchema,
   logoutBodySchema,
+  passwordResetBodySchema,
+  passwordResetRequestBodySchema,
   refreshBodySchema,
   registerBodySchema,
   tokenPairSchema,
@@ -86,6 +89,41 @@ export const authRoutes: FastifyPluginCallbackZod<AppContext> = (app, ctx, done)
     },
   );
 
+  app.post(
+    '/auth/password-reset/request',
+    {
+      config: { rateLimit },
+      schema: {
+        tags: ['Auth'],
+        summary: 'Send a password reset code by SMS',
+        description:
+          'Always answers 202, whether the number has an account or not. At most 3 codes per account per hour; a new code cancels the previous one.',
+        body: passwordResetRequestBodySchema,
+        response: { 202: z.undefined(), ...errorResponses(400, 429) },
+      },
+    },
+    async (request, reply) => {
+      await auth.requestPasswordReset(request.body.phone);
+      return reply.status(202).send();
+    },
+  );
+
+  app.post(
+    '/auth/password-reset/confirm',
+    {
+      config: { rateLimit },
+      schema: {
+        tags: ['Auth'],
+        summary: 'Set a new password with the SMS code, and sign in',
+        description:
+          'The code lives 15 minutes and survives 5 wrong attempts. Every existing session is closed.',
+        body: passwordResetBodySchema,
+        response: { 200: authResponseSchema, ...errorResponses(400, 422, 429) },
+      },
+    },
+    (request) => auth.resetPassword(request.body, meta(request.headers['user-agent'])),
+  );
+
   app.get(
     '/me',
     {
@@ -146,6 +184,27 @@ export const authRoutes: FastifyPluginCallbackZod<AppContext> = (app, ctx, done)
     },
     async (request, reply) => {
       await auth.changePassword(currentAuth(request), request.body);
+      return reply.status(204).send();
+    },
+  );
+
+  app.delete(
+    '/me',
+    {
+      onRequest: authenticate,
+      config: { rateLimit },
+      schema: {
+        tags: ['Auth'],
+        summary: 'Delete the account (requires the password)',
+        description:
+          'Erases names, phone, photo, password and sessions; the member appears as "Compte supprimé" in past tontines. Refused while the person belongs to a tontine in preparation or in progress.',
+        security: bearerSecurity,
+        body: deleteAccountBodySchema,
+        response: { 204: z.undefined(), ...errorResponses(400, 401, 409, 422, 429) },
+      },
+    },
+    async (request, reply) => {
+      await auth.deleteAccount(currentAuth(request).userId, request.body.currentPassword);
       return reply.status(204).send();
     },
   );

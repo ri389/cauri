@@ -1,10 +1,18 @@
-import { fullName, type ClientType, type TokenPair, type User as UserDto } from '@cauri/contracts';
+import { randomInt } from 'node:crypto';
+import {
+  fullName,
+  RESET_CODE_LENGTH,
+  type ClientType,
+  type TokenPair,
+  type User as UserDto,
+} from '@cauri/contracts';
 import type { PrismaClient } from '../../db/prisma.js';
 import { Prisma, type User } from '../../generated/prisma/client.js';
 import { ApiError } from '../../lib/api-error.js';
 import type { Clock } from '../../lib/clock.js';
 import type { LoginThrottle } from './login-throttle.js';
 import type { PasswordHasher } from './passwords.js';
+import type { SmsSender } from './sms.js';
 import {
   generateRefreshToken,
   hashToken,
@@ -20,7 +28,22 @@ export interface AuthDependencies {
   accessTokens: AccessTokens;
   hasher: PasswordHasher;
   throttle: LoginThrottle;
+  sms: SmsSender;
 }
+
+/** A reset code lives 15 minutes and survives 5 wrong guesses. */
+export const RESET_CODE_TTL_MS = 15 * 60_000;
+export const RESET_CODE_MAX_ATTEMPTS = 5;
+/** At most this many codes per account per hour (SMS cost, harassment). */
+export const RESET_CODES_PER_HOUR = 3;
+
+/** What other members see in place of a deleted account's name. */
+export const DELETED_ACCOUNT_NAME = 'Compte supprimé';
+
+/** Tontine statuses that still need every member: an account in one cannot be deleted. */
+const UNFINISHED_TONTINE_STATUSES = ['DRAFT', 'MEMBERS_LOCKED', 'ACTIVE'] as const;
+
+const hashResetCode = (userId: string, code: string) => hashToken(`${userId}:${code}`);
 
 export interface SessionMeta {
   userAgent?: string | undefined;
@@ -34,7 +57,8 @@ export interface AuthResult {
 export function toUserDto(user: User): UserDto {
   return {
     id: user.id,
-    phone: user.phone,
+    // Deleted accounts never sign in, so they are never returned here.
+    phone: user.phone ?? '',
     firstName: user.firstName,
     lastName: user.lastName,
     displayName: user.displayName,
@@ -247,6 +271,141 @@ export class AuthService {
         data: { revokedAt: clock.now(), revokedReason: 'PASSWORD_CHANGED' },
       }),
     ]);
+  }
+
+  /**
+   * Sends a one-time code by SMS to reset a forgotten password. Answers the
+   * same way whether the number has an account or not, and stays silent past
+   * the hourly limit, so it reveals nothing about registered numbers.
+   */
+  async requestPasswordReset(phone: string): Promise<void> {
+    const { prisma, clock, sms } = this.deps;
+    const now = clock.now();
+    const user = await prisma.user.findUnique({ where: { phone }, select: { id: true } });
+    if (!user) return;
+    const recent = await prisma.passwordResetCode.count({
+      where: { userId: user.id, createdAt: { gt: new Date(now.getTime() - 60 * 60_000) } },
+    });
+    if (recent >= RESET_CODES_PER_HOUR) return;
+
+    const code = String(randomInt(0, 10 ** RESET_CODE_LENGTH)).padStart(RESET_CODE_LENGTH, '0');
+    await prisma.$transaction([
+      // Only the latest code is valid.
+      prisma.passwordResetCode.updateMany({
+        where: { userId: user.id, usedAt: null },
+        data: { usedAt: now },
+      }),
+      prisma.passwordResetCode.create({
+        data: {
+          userId: user.id,
+          codeHash: hashResetCode(user.id, code),
+          createdAt: now,
+          expiresAt: new Date(now.getTime() + RESET_CODE_TTL_MS),
+        },
+      }),
+    ]);
+    await sms.send(
+      phone,
+      `Cauri : votre code est ${code}. Il expire dans 15 minutes. Ne le communiquez à personne.`,
+    );
+  }
+
+  /**
+   * Sets a new password with the code received by SMS, closes every session
+   * (a thief signed in elsewhere is thrown out) and opens a new one. Receiving
+   * the code proves the number, which is marked verified.
+   */
+  async resetPassword(
+    input: { phone: string; code: string; newPassword: string; clientType: ClientType },
+    meta: SessionMeta,
+  ): Promise<AuthResult> {
+    const { prisma, clock, hasher, throttle } = this.deps;
+    const now = clock.now();
+    const invalidCode = () =>
+      new ApiError(422, 'RESET_CODE_INVALID', 'The reset code is wrong or expired');
+
+    const user = await prisma.user.findUnique({ where: { phone: input.phone } });
+    if (!user) throw invalidCode();
+    const latest = await prisma.passwordResetCode.findFirst({
+      where: { userId: user.id, usedAt: null },
+      orderBy: { createdAt: 'desc' },
+    });
+    if (!latest || latest.expiresAt <= now || latest.attempts >= RESET_CODE_MAX_ATTEMPTS) {
+      throw invalidCode();
+    }
+    if (latest.codeHash !== hashResetCode(user.id, input.code)) {
+      await prisma.passwordResetCode.update({
+        where: { id: latest.id },
+        data: { attempts: { increment: 1 } },
+      });
+      throw invalidCode();
+    }
+
+    const passwordHash = await hasher.hash(input.newPassword);
+    const updated = await prisma.$transaction(async (tx) => {
+      // Consumed once: two concurrent requests with the same code cannot both win.
+      const consumed = await tx.passwordResetCode.updateMany({
+        where: { id: latest.id, usedAt: null },
+        data: { usedAt: now },
+      });
+      if (consumed.count === 0) throw invalidCode();
+      await tx.session.updateMany({
+        where: { userId: user.id, revokedAt: null },
+        data: { revokedAt: now, revokedReason: 'PASSWORD_RESET' },
+      });
+      return tx.user.update({
+        where: { id: user.id },
+        data: { passwordHash, phoneVerifiedAt: user.phoneVerifiedAt ?? now },
+      });
+    });
+    throttle.reset(input.phone);
+    const tokens = await this.openSession(user.id, input.clientType, meta);
+    return { user: toUserDto(updated), tokens };
+  }
+
+  /**
+   * Deletes the account: personal data (names, phone, photo, password,
+   * sessions) is erased, and the row stays as "Compte supprimé" so past
+   * payments and the append-only audit log still add up. Refused while the
+   * person belongs to a tontine that is not over.
+   */
+  async deleteAccount(userId: string, currentPassword: string): Promise<void> {
+    await this.verifyPassword(userId, currentPassword);
+    const { prisma, clock } = this.deps;
+    await prisma.$transaction(async (tx) => {
+      const unfinished = await tx.membership.count({
+        where: {
+          userId,
+          status: 'ACTIVE',
+          tontine: { status: { in: [...UNFINISHED_TONTINE_STATUSES] } },
+        },
+      });
+      if (unfinished > 0) {
+        throw new ApiError(
+          409,
+          'ACCOUNT_HAS_ACTIVE_TONTINES',
+          'The account still belongs to a tontine that is not over',
+        );
+      }
+      await tx.userAvatar.deleteMany({ where: { userId } });
+      await tx.passwordResetCode.deleteMany({ where: { userId } });
+      await tx.idempotencyRecord.deleteMany({ where: { userId } });
+      // Sessions hold device details (user agent): removed, not just revoked.
+      await tx.session.deleteMany({ where: { userId } });
+      await tx.user.update({
+        where: { id: userId },
+        data: {
+          phone: null,
+          phoneVerifiedAt: null,
+          passwordHash: null,
+          firstName: '',
+          lastName: '',
+          displayName: DELETED_ACCOUNT_NAME,
+          avatarUpdatedAt: null,
+          deletedAt: clock.now(),
+        },
+      });
+    });
   }
 
   private async openSession(

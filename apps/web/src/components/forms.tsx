@@ -9,7 +9,13 @@ import {
   type Frequency,
   type FrequencyUnit,
 } from '@cauri/domain';
-import { frequencyUnitLabelFr, PASSWORD_RULES, paymentMethodLabelsFr } from '@cauri/contracts';
+import {
+  frequencyUnitLabelFr,
+  PASSWORD_RULES,
+  paymentMethodLabelsFr,
+  RESET_CODE_LENGTH,
+} from '@cauri/contracts';
+import Link from 'next/link';
 import {
   startTransition,
   useActionState,
@@ -33,6 +39,7 @@ import {
   EyeOffIcon,
   LockIcon,
   PencilIcon,
+  TrashIcon,
 } from './icons';
 import { DatePicker } from './date-picker';
 import { Select } from './select';
@@ -309,6 +316,7 @@ function TextField({
   error,
   hint,
   after,
+  className: extraClass = '',
   ...input
 }: {
   label: ReactNode;
@@ -326,7 +334,7 @@ function TextField({
     <input
       id={id}
       name={name}
-      className={`input ${error ? 'border-late!' : ''} ${secret ? 'pr-14' : ''}`}
+      className={`input ${extraClass} ${error ? 'border-late!' : ''} ${secret ? 'pr-14' : ''}`}
       aria-invalid={error ? true : undefined}
       aria-describedby={note ? `${id}-note` : undefined}
       {...input}
@@ -510,14 +518,22 @@ export function AuthForm({
         required
       />
       {mode === 'login' ? (
-        <TextField
-          label="Mot de passe"
-          name="password"
-          type="password"
-          autoComplete="current-password"
-          error={fields.password}
-          required
-        />
+        <div className="flex flex-col gap-1.5">
+          <TextField
+            label="Mot de passe"
+            name="password"
+            type="password"
+            autoComplete="current-password"
+            error={fields.password}
+            required
+          />
+          <Link
+            href="/mot-de-passe-oublie"
+            className="inline-flex min-h-11 items-center self-end text-sm font-semibold"
+          >
+            Mot de passe oublié ?
+          </Link>
+        </div>
       ) : (
         <NewPasswordFields
           name="password"
@@ -529,6 +545,63 @@ export function AuthForm({
       <SubmitButton pendingLabel={mode === 'login' ? 'Connexion…' : 'Création du compte…'}>
         {mode === 'login' ? 'Se connecter' : 'Créer mon compte'}
       </SubmitButton>
+    </Form>
+  );
+}
+
+/** Forgotten password, step 1: the phone number that will receive a code. */
+export function ResetRequestForm({ action }: { action: FormAction }) {
+  const form = useActionForm(action);
+  const { state } = form;
+  return (
+    <Form form={form} className="flex flex-col gap-4" noValidate>
+      <FormError message={state.error} />
+      <TextField
+        label="Numéro de téléphone"
+        name="phone"
+        type="tel"
+        inputMode="tel"
+        autoComplete="tel"
+        placeholder="01 97 00 00 01"
+        hint="Celui avec lequel vous vous connectez."
+        error={state.fields?.phone}
+        autoFocus
+        required
+      />
+      <SubmitButton pendingLabel="Envoi du code…">Recevoir un code par SMS</SubmitButton>
+    </Form>
+  );
+}
+
+/** Forgotten password, step 2: the code received by SMS and the new password. */
+export function ResetPasswordForm({ action, phone }: { action: FormAction; phone: string }) {
+  const form = useActionForm(action);
+  const { state } = form;
+  const fields = state.fields ?? {};
+  return (
+    <Form form={form} className="flex flex-col gap-4" noValidate>
+      <FormError message={state.error} />
+      <input type="hidden" name="phone" value={phone} />
+      <TextField
+        label="Code reçu par SMS"
+        name="code"
+        inputMode="numeric"
+        autoComplete="one-time-code"
+        maxLength={RESET_CODE_LENGTH}
+        placeholder={'0'.repeat(RESET_CODE_LENGTH)}
+        className="text-center text-xl tracking-[0.4em] tabular-nums"
+        hint="Il expire au bout de 15 minutes."
+        error={fields.code}
+        autoFocus
+        required
+      />
+      <NewPasswordFields
+        name="newPassword"
+        label="Nouveau mot de passe"
+        confirmLabel="Confirmer le nouveau mot de passe"
+        fields={fields}
+      />
+      <SubmitButton pendingLabel="Changement…">Changer le mot de passe</SubmitButton>
     </Form>
   );
 }
@@ -1349,6 +1422,56 @@ export function AvatarEditor({
           removeAction={removeAction}
           onDone={dialog.close}
         />
+      </Dialog>
+    </>
+  );
+}
+
+/** "Supprimer mon compte": says what is erased, then asks for the password. */
+export function DeleteAccountButton({ action }: { action: FormAction }) {
+  const dialog = useDialog();
+  return (
+    <>
+      <button
+        type="button"
+        className="btn btn-danger w-full max-lg:bg-late-soft"
+        onClick={dialog.open}
+      >
+        <TrashIcon size={20} />
+        Supprimer mon compte
+      </button>
+      <Dialog dialogRef={dialog.ref} title="Supprimer mon compte">
+        <DialogForm key={dialog.session} action={action} onDone={dialog.close}>
+          {(fields) => (
+            <>
+              <ul className="m-0 flex list-disc flex-col gap-1.5 pl-5 text-ink-soft marker:text-late">
+                <li>
+                  Votre nom, votre numéro, votre photo et votre mot de passe sont effacés
+                  définitivement.
+                </li>
+                <li>
+                  Dans vos anciennes tontines, vous apparaîtrez comme « Compte supprimé ». Le
+                  journal garde les actions passées, qui ne peuvent pas être réécrites.
+                </li>
+                <li>
+                  Impossible tant que vous faites partie d’une tontine en préparation ou en cours.
+                </li>
+              </ul>
+              <TextField
+                label="Mot de passe actuel"
+                name="currentPassword"
+                type="password"
+                autoComplete="current-password"
+                error={fields.currentPassword}
+                autoFocus
+                required
+              />
+              <SubmitButton className="btn btn-danger-solid" pendingLabel="Suppression…">
+                Supprimer définitivement
+              </SubmitButton>
+            </>
+          )}
+        </DialogForm>
       </Dialog>
     </>
   );

@@ -282,3 +282,50 @@ test('the profile is edited through dialogs', async ({ page }) => {
   await expect(page).toHaveURL(/\/connexion$/);
   await expectToast(page, 'Mot de passe changé');
 });
+
+test('a forgotten password: the number, then the SMS code', async ({ page }) => {
+  await page.goto('/connexion');
+  await page.getByRole('link', { name: 'Mot de passe oublié ?' }).click();
+  await expect(page.getByRole('heading', { name: 'Mot de passe oublié' })).toBeVisible();
+
+  await page.getByLabel('Numéro de téléphone').fill(randomPhone());
+  await page.getByRole('button', { name: 'Recevoir un code par SMS' }).click();
+  await expect(page.getByLabel('Code reçu par SMS')).toBeVisible();
+
+  // Unknown number or wrong code: the same answer, nothing is revealed.
+  await page.getByLabel('Code reçu par SMS').fill('000000');
+  await page.getByLabel('Nouveau mot de passe', { exact: true }).fill(PASSWORD);
+  await page.getByLabel('Confirmer le nouveau mot de passe').fill(PASSWORD);
+  await page.getByRole('button', { name: 'Changer le mot de passe' }).click();
+  await expect(page.getByText(/Ce code est incorrect ou a expiré/).first()).toBeVisible();
+  await page.screenshot({ path: 'test-results/mot-de-passe-oublie.png' });
+});
+
+test('an account is deleted from the profile', async ({ browser }) => {
+  const page = await newPage(browser);
+  const phone = randomPhone();
+  await page.goto('/connexion?mode=inscription');
+  await register(page, 'Kodjo Partant', phone);
+  await expect(page.getByRole('heading', { name: 'Bonjour, Kodjo' })).toBeVisible();
+
+  await page.goto('/profil');
+  await page.getByRole('button', { name: 'Supprimer mon compte' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Supprimer mon compte' });
+  await dialog.getByLabel('Mot de passe actuel').fill('Pas-le-bon1');
+  await dialog.getByRole('button', { name: 'Supprimer définitivement' }).click();
+  await expect(dialog.getByText('Mot de passe incorrect.').first()).toBeVisible();
+  await page.screenshot({ path: 'test-results/suppression-compte.png' });
+
+  await dialog.getByLabel('Mot de passe actuel').fill(PASSWORD);
+  await dialog.getByRole('button', { name: 'Supprimer définitivement' }).click();
+  await expect(page).toHaveURL(/\/connexion$/);
+  await expectToast(page, 'Votre compte a été supprimé.');
+
+  // The account is gone: its number and password no longer sign in.
+  await page.getByLabel('Numéro de téléphone').fill(phone);
+  await page.getByLabel('Mot de passe', { exact: true }).fill(PASSWORD);
+  await page.getByRole('button', { name: 'Se connecter' }).click();
+  await expect(
+    page.getByText('Numéro de téléphone ou mot de passe incorrect.').first(),
+  ).toBeVisible();
+});

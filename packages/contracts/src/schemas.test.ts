@@ -3,6 +3,7 @@ import { z } from 'zod';
 import {
   fullName,
   loginBodySchema,
+  passwordResetBodySchema,
   passwordSchema,
   registerBodySchema,
   unmetPasswordRules,
@@ -81,6 +82,29 @@ describe('registerBodySchema', () => {
   it('accepts any non-empty password at login', () => {
     expect(loginBodySchema.safeParse({ phone: '0197000000', password: 'x' }).success).toBe(true);
     expect(loginBodySchema.safeParse({ phone: '0197000000', password: '' }).success).toBe(false);
+  });
+});
+
+describe('passwordResetBodySchema', () => {
+  const valid = { phone: '0197000001', code: ' 012345 ', newPassword: 'Nouveau-secret2' };
+
+  it('normalizes the phone, trims the code and defaults the client', () => {
+    expect(passwordResetBodySchema.parse(valid)).toEqual({
+      phone: '+2290197000001',
+      code: '012345',
+      newPassword: 'Nouveau-secret2',
+      clientType: 'WEB',
+    });
+  });
+
+  it.each(['12345', '1234567', '12a456', ''])('rejects the code %j', (code) => {
+    expect(passwordResetBodySchema.safeParse({ ...valid, code }).success).toBe(false);
+  });
+
+  it('applies the password rules to the new password', () => {
+    expect(passwordResetBodySchema.safeParse({ ...valid, newPassword: 'faible' }).success).toBe(
+      false,
+    );
   });
 });
 

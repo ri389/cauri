@@ -16,6 +16,7 @@ import { AuthService } from './modules/auth/auth-service.js';
 import { LoginThrottle } from './modules/auth/login-throttle.js';
 import { argon2Hasher } from './modules/auth/passwords.js';
 import { authRoutes } from './modules/auth/routes.js';
+import { LogSmsSender, type SmsSender } from './modules/auth/sms.js';
 import { AccessTokens } from './modules/auth/tokens.js';
 import { AuditService } from './modules/audit/audit-service.js';
 import { DashboardService } from './modules/dashboard/dashboard-service.js';
@@ -49,6 +50,8 @@ export interface AppDependencies {
   env: Env;
   prisma: PrismaClient;
   clock?: Clock;
+  /** Defaults to writing messages to the log (no SMS provider yet). */
+  sms?: SmsSender;
 }
 
 export const API_PREFIX = '/api/v1';
@@ -73,12 +76,21 @@ function loggerOptions(env: Env): FastifyServerOptions['logger'] {
 export async function buildApp(deps: AppDependencies) {
   const { env, prisma } = deps;
   const clock = deps.clock ?? systemClock;
+  const app = Fastify({
+    logger: loggerOptions(env),
+    bodyLimit: MAX_BODY_BYTES,
+    trustProxy: env.TRUST_PROXY,
+    requestIdHeader: REQUEST_ID_HEADER,
+    genReqId: () => randomUUID(),
+  }).withTypeProvider<ZodTypeProvider>();
+
   const auth = new AuthService({
     prisma,
     clock,
     accessTokens: new AccessTokens(env.JWT_ACCESS_SECRET, clock),
     hasher: argon2Hasher,
     throttle: new LoginThrottle(clock),
+    sms: deps.sms ?? new LogSmsSender(app.log, env.NODE_ENV === 'development'),
   });
   const context: AppContext = {
     env,
@@ -93,14 +105,6 @@ export async function buildApp(deps: AppDependencies) {
     auditLog: new AuditService({ prisma, clock }),
     avatars: new AvatarService({ prisma, clock }),
   };
-
-  const app = Fastify({
-    logger: loggerOptions(env),
-    bodyLimit: MAX_BODY_BYTES,
-    trustProxy: env.TRUST_PROXY,
-    requestIdHeader: REQUEST_ID_HEADER,
-    genReqId: () => randomUUID(),
-  }).withTypeProvider<ZodTypeProvider>();
 
   app.decorateRequest('auth', null);
   app.setValidatorCompiler(validatorCompiler);

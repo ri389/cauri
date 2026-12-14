@@ -3,13 +3,20 @@ import Link from 'next/link';
 import {
   changePassword,
   changePhone,
+  deleteAccount,
   logout,
   removeAvatar,
   updateProfile,
   uploadAvatar,
 } from '@/app/actions/auth';
 import { SubmitButton } from '@/components/client';
-import { AvatarEditor, ChangePasswordButton, EditableField, PhoneField } from '@/components/forms';
+import {
+  AvatarEditor,
+  ChangePasswordButton,
+  DeleteAccountButton,
+  EditableField,
+  PhoneField,
+} from '@/components/forms';
 import { ChevronIcon, InfoIcon, LogoutIcon } from '@/components/icons';
 import { getMe } from '@/lib/data';
 import { avatarPath } from '@/lib/paths';
@@ -84,6 +91,16 @@ export default async function ProfilePage() {
           Se déconnecter
         </SubmitButton>
       </form>
+
+      <section aria-labelledby="suppression" className="card mt-4">
+        <h2 id="suppression" className="title text-lg">
+          Supprimer mon compte
+        </h2>
+        <p className="m-0 text-ink-soft">
+          Vos informations personnelles sont effacées. Vous ne pourrez plus vous connecter.
+        </p>
+        <DeleteAccountButton action={deleteAccount} />
+      </section>
     </div>
   );
 }

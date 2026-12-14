@@ -31,7 +31,9 @@ export default async function MembersPage({ params }: { params: Promise<{ id: st
                 {member.displayName}
                 {me && <span className="font-normal text-muted"> (vous)</span>}
               </strong>
-              <span className="label tabular-nums">{formatPhone(member.phone)}</span>
+              {member.phone !== null && (
+                <span className="label tabular-nums">{formatPhone(member.phone)}</span>
+              )}
               <span className="label">
                 {member.payoutPosition !== null && `Passe au tour ${member.payoutPosition}`}
                 {standing?.hasReceivedPayout && ' · a reçu le pot ✓'}

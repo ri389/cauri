@@ -106,6 +106,36 @@ export const changePhoneBodySchema = z
   .meta({ id: 'ChangePhoneBody' });
 export type ChangePhoneBody = z.input<typeof changePhoneBodySchema>;
 
+/** Length of the one-time code sent by SMS to reset a forgotten password. */
+export const RESET_CODE_LENGTH = 6;
+
+/** Step 1 of a forgotten password: send a code by SMS to the number, if it has an account. */
+export const passwordResetRequestBodySchema = z
+  .object({ phone: phoneSchema })
+  .meta({ id: 'PasswordResetRequestBody' });
+export type PasswordResetRequestBody = z.input<typeof passwordResetRequestBodySchema>;
+
+/** Step 2: the code received and the new password. Signs in on success. */
+export const passwordResetBodySchema = z
+  .object({
+    phone: phoneSchema,
+    code: z
+      .string()
+      .trim()
+      .regex(new RegExp(`^\\d{${RESET_CODE_LENGTH}}$`))
+      .meta({ description: `The ${RESET_CODE_LENGTH}-digit code received by SMS` }),
+    newPassword: passwordSchema,
+    clientType: z.enum(CLIENT_TYPES).default('WEB'),
+  })
+  .meta({ id: 'PasswordResetBody' });
+export type PasswordResetBody = z.input<typeof passwordResetBodySchema>;
+
+/** Deleting the account requires the password. */
+export const deleteAccountBodySchema = z
+  .object({ currentPassword: z.string().min(1).max(PASSWORD_MAX_LENGTH) })
+  .meta({ id: 'DeleteAccountBody' });
+export type DeleteAccountBody = z.infer<typeof deleteAccountBodySchema>;
+
 export const updateMeBodySchema = z
   .object({ firstName: firstNameSchema, lastName: lastNameSchema })
   .partial()

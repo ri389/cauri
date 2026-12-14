@@ -7,17 +7,33 @@ import {
   errorMessageFr,
   changePasswordBodySchema,
   changePhoneBodySchema,
+  deleteAccountBodySchema,
   loginBodySchema,
+  passwordResetBodySchema,
+  passwordResetRequestBodySchema,
   registerBodySchema,
   updateMeBodySchema,
   userSchema,
 } from '@cauri/contracts';
+import type { Route } from 'next';
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 import { api } from '@/lib/api';
 import { attempt, formText, parseForm, type ActionState } from '@/lib/actions';
 import { safeNextPath } from '@/lib/paths';
 import { clearSession, flash, refreshTokenOf, saveSession } from '@/lib/session';
+
+/**
+ * When the person confirms with their password, "wrong phone or password"
+ * makes no sense: point at the password field instead.
+ */
+function wrongCurrentPassword(state: ActionState): ActionState {
+  if (state.error !== errorMessageFr('INVALID_CREDENTIALS')) return state;
+  return {
+    error: 'Mot de passe incorrect.',
+    fields: { currentPassword: 'Mot de passe incorrect.' },
+  };
+}
 
 export async function login(_state: ActionState, form: FormData): Promise<ActionState> {
   const input = parseForm(loginBodySchema, {
@@ -106,13 +122,15 @@ export async function changePassword(_state: ActionState, form: FormData): Promi
       fields: { confirmPassword: 'Les deux mots de passe ne correspondent pas.' },
     };
   }
-  return attempt(async () => {
-    await api('/me/password', { method: 'POST', body: input.data });
-    // Every session was closed by the API, this one included: sign in again.
-    await clearSession();
-    await flash('Mot de passe changé. Reconnectez-vous avec le nouveau.');
-    redirect('/connexion');
-  });
+  return wrongCurrentPassword(
+    await attempt(async () => {
+      await api('/me/password', { method: 'POST', body: input.data });
+      // Every session was closed by the API, this one included: sign in again.
+      await clearSession();
+      await flash('Mot de passe changé. Reconnectez-vous avec le nouveau.');
+      redirect('/connexion');
+    }),
+  );
 }
 
 const isAvatarType = (type: string): boolean =>
@@ -151,10 +169,76 @@ export async function changePhone(_state: ActionState, form: FormData): Promise<
     currentPassword: formText(form, 'currentPassword'),
   });
   if (!input.ok) return input.state;
+  return wrongCurrentPassword(
+    await attempt(async () => {
+      await api('/me/phone', { method: 'POST', body: input.data, schema: userSchema });
+      await flash('Numéro mis à jour. Utilisez-le pour vous connecter.');
+      revalidatePath('/', 'layout');
+      return { ok: true };
+    }),
+  );
+}
+
+/** Where a forgotten password goes once the code is sent: the step that asks for it. */
+function resetCodePath(phone: string): Route {
+  return `/mot-de-passe-oublie?numero=${encodeURIComponent(phone)}` as Route;
+}
+
+export async function requestPasswordReset(
+  _state: ActionState,
+  form: FormData,
+): Promise<ActionState> {
+  const input = parseForm(passwordResetRequestBodySchema, { phone: formText(form, 'phone') });
+  if (!input.ok) return input.state;
   return attempt(async () => {
-    await api('/me/phone', { method: 'POST', body: input.data, schema: userSchema });
-    await flash('Numéro mis à jour. Utilisez-le pour vous connecter.');
-    revalidatePath('/', 'layout');
-    return { ok: true };
+    await api('/auth/password-reset/request', { method: 'POST', body: input.data, auth: false });
+    if (form.has('resend')) {
+      await flash('Si ce numéro a un compte, un nouveau code vient d’être envoyé.');
+      revalidatePath('/mot-de-passe-oublie');
+      return { ok: true };
+    }
+    redirect(resetCodePath(input.data.phone));
   });
+}
+
+export async function resetPassword(_state: ActionState, form: FormData): Promise<ActionState> {
+  const input = parseForm(passwordResetBodySchema, {
+    phone: formText(form, 'phone'),
+    code: formText(form, 'code'),
+    newPassword: formText(form, 'newPassword'),
+    clientType: 'WEB',
+  });
+  if (!input.ok) return input.state;
+  if (formText(form, 'confirmPassword') !== input.data.newPassword) {
+    return {
+      error: 'Vérifiez les champs signalés.',
+      fields: { confirmPassword: 'Les deux mots de passe ne correspondent pas.' },
+    };
+  }
+  return attempt(async () => {
+    const { tokens } = await api('/auth/password-reset/confirm', {
+      method: 'POST',
+      body: input.data,
+      schema: authResponseSchema,
+      auth: false,
+    });
+    await saveSession(tokens);
+    await flash('Mot de passe changé. Vous êtes connecté.');
+    redirect('/');
+  });
+}
+
+export async function deleteAccount(_state: ActionState, form: FormData): Promise<ActionState> {
+  const input = parseForm(deleteAccountBodySchema, {
+    currentPassword: formText(form, 'currentPassword'),
+  });
+  if (!input.ok) return input.state;
+  return wrongCurrentPassword(
+    await attempt(async () => {
+      await api('/me', { method: 'DELETE', body: input.data });
+      await clearSession();
+      await flash('Votre compte a été supprimé.');
+      redirect('/connexion');
+    }),
+  );
 }

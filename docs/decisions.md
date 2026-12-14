@@ -273,3 +273,20 @@ Les entrées ne sont jamais réécrites : si une décision change, une nouvelle 
 - **Bornes** : de 1 à 31 jours, 12 semaines ou 12 mois. Les mois restent calculés depuis la date de début (pas de dérive après février).
 - **Délai de grâce** : il reste plus court que l'écart entre deux tours (au plus 14 jours), pour qu'une cotisation soit en retard avant l'échéance suivante. Une tontine quotidienne n'a donc pas de délai de grâce. L'API vérifie la règle à la création et à chaque modification de l'un des deux réglages.
 - **Existant** : la migration convertit `WEEKLY` en « 1 semaine » et `MONTHLY` en « 1 mois ». Les anciens événements du journal gardent leur valeur d'origine : ils ne sont jamais réécrits.
+
+## D-034 — Mot de passe oublié par code SMS
+
+- **Décision** : `POST /auth/password-reset/request` envoie un code à 6 chiffres par SMS ; `POST /auth/password-reset/confirm` reçoit le numéro, le code et le nouveau mot de passe, puis ouvre une session.
+  - Le code est stocké haché (SHA-256, avec l'identifiant du compte) dans `password_reset_codes`. Il vit 15 minutes, supporte 5 essais faux, et seul le dernier code envoyé est valable. Un code s'utilise une seule fois (consommation atomique).
+  - Au plus 3 codes par compte et par heure, en plus de la limite par IP. Au-delà, l'API ne dit rien : elle répond toujours `202`, que le numéro ait un compte ou non, pour ne pas révéler les numéros inscrits. Un code faux, expiré ou inconnu donne la même erreur `422 RESET_CODE_INVALID`.
+  - En cas de succès, toutes les sessions sont fermées (`PASSWORD_RESET`) : un voleur connecté ailleurs est déconnecté. Recevoir le code prouve la possession du numéro, qui passe à « vérifié ».
+- **SMS** : l'envoi passe par le port `SmsSender`. Aucun fournisseur n'est encore choisi : `LogSmsSender` écrit le message dans le journal de l'API en développement (code compris), et seulement « SMS non envoyé » ailleurs. **Il faut brancher un fournisseur avant la mise en production**, sinon personne ne reçoit de code.
+- **Limite assumée** : la réponse à une demande pour un numéro inconnu est un peu plus rapide (pas d'écriture ni d'envoi). La limite par IP rend cette mesure de temps peu exploitable.
+
+## D-035 — Suppression du compte par anonymisation
+
+- **Contexte** : les paiements, les tours et le journal d'audit (en ajout seul, chaîné, D-007) font référence aux comptes. Supprimer la ligne casserait l'historique des autres membres.
+- **Décision** : `DELETE /me` (mot de passe exigé) efface les données personnelles et garde la ligne : numéro (`phone` devient `NULL`, la colonne accepte désormais `NULL`), nom, prénoms, mot de passe, photo, sessions (supprimées, car elles contiennent l'appareil), codes de réinitialisation et clés d'idempotence. Le nom affiché devient « Compte supprimé » et `deleted_at` est renseigné. Le numéro est libéré pour un nouveau compte.
+  - Des contraintes `CHECK` garantissent qu'un compte actif a toujours un numéro, et qu'un compte supprimé n'a plus ni numéro ni mot de passe.
+  - **Refus** (`409 ACCOUNT_HAS_ACTIVE_TONTINES`) tant que la personne est membre d'une tontine en préparation, verrouillée ou en cours : les autres membres comptent sur elle. Elle doit la quitter, la faire annuler ou attendre sa fin.
+- **Limite assumée** : les événements déjà inscrits au journal gardent les noms qu'ils contenaient (ajout, départ, retrait d'un membre). Les réécrire briserait la chaîne de hachage. La page « À propos » le dit.
