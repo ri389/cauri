@@ -28,6 +28,14 @@ export function frequencyLabelFr({ unit, interval }: Frequency): string {
   return `${unit === 'WEEK' ? 'Toutes' : 'Tous'} les ${interval} ${UNIT_PLURALS_FR[unit]}`;
 }
 
+/** The frequency inside a sentence: "chaque mois", "toutes les 2 semaines", "tous les 5 jours"... */
+export function frequencyPhraseFr({ unit, interval }: Frequency): string {
+  if (interval === 1) {
+    return { DAY: 'chaque jour', WEEK: 'chaque semaine', MONTH: 'chaque mois' }[unit];
+  }
+  return `${unit === 'WEEK' ? 'toutes' : 'tous'} les ${interval} ${UNIT_PLURALS_FR[unit]}`;
+}
+
 /** Unit name after a number, for a form: "jour(s)", "semaine(s)", "mois". */
 export function frequencyUnitLabelFr(unit: Frequency['unit'], interval: number): string {
   if (interval > 1) return UNIT_PLURALS_FR[unit];

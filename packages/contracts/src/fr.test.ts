@@ -8,6 +8,7 @@ import {
   formatFcfa,
   formatInstantFr,
   frequencyLabelFr,
+  frequencyPhraseFr,
   frequencyUnitLabelFr,
 } from './fr.js';
 
@@ -67,6 +68,15 @@ describe('frequency labels', () => {
     expect(frequencyLabelFr({ unit: 'DAY', interval: 5 })).toBe('Tous les 5 jours');
     expect(frequencyLabelFr({ unit: 'WEEK', interval: 2 })).toBe('Toutes les 2 semaines');
     expect(frequencyLabelFr({ unit: 'MONTH', interval: 3 })).toBe('Tous les 3 mois');
+  });
+
+  it('phrases the frequency for a sentence', () => {
+    expect(frequencyPhraseFr({ unit: 'DAY', interval: 1 })).toBe('chaque jour');
+    expect(frequencyPhraseFr({ unit: 'WEEK', interval: 1 })).toBe('chaque semaine');
+    expect(frequencyPhraseFr({ unit: 'MONTH', interval: 1 })).toBe('chaque mois');
+    expect(frequencyPhraseFr({ unit: 'DAY', interval: 5 })).toBe('tous les 5 jours');
+    expect(frequencyPhraseFr({ unit: 'WEEK', interval: 2 })).toBe('toutes les 2 semaines');
+    expect(frequencyPhraseFr({ unit: 'MONTH', interval: 3 })).toBe('tous les 3 mois');
   });
 
   it('agrees the unit with the number', () => {

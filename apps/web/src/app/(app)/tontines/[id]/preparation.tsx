@@ -1,5 +1,5 @@
 import type { Member, Tontine } from '@cauri/contracts';
-import { formatDateFr, formatFcfa, formatPhone } from '@cauri/contracts';
+import { formatDateFr, formatFcfa, formatPhone, frequencyPhraseFr } from '@cauri/contracts';
 import type { Route } from 'next';
 import Link from 'next/link';
 import {
@@ -88,7 +88,7 @@ async function InvitationCard({ tontine }: { tontine: Tontine }) {
     );
   }
   const url = `${env().PUBLIC_URL}/rejoindre/${invitation.code}`;
-  const message = `Rejoins ma tontine « ${tontine.name} » sur Cauri (${formatFcfa(tontine.contributionAmount)} par tour) :\n${url}`;
+  const message = `Rejoins ma tontine « ${tontine.name} » sur Cauri (${formatFcfa(tontine.contributionAmount)} par tour, ${frequencyPhraseFr(tontine.frequency)}) :\n${url}`;
   return (
     <section className="card">
       <h2 className="title text-lg">Inviter les membres</h2>
