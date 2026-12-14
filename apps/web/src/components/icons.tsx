@@ -53,6 +53,12 @@ export const ShieldIcon = icon(
     <path d="M8.5 12l2.5 2.5 4.5-5" />
   </>,
 );
+export const InfoIcon = icon(
+  <>
+    <circle cx="12" cy="12" r="9" />
+    <path d="M12 11v5M12 8h.01" />
+  </>,
+);
 export const AlertIcon = icon(
   <>
     <path d="M12 3l10 18H2z" />

@@ -61,6 +61,9 @@ export default async function LoginPage({
         Une tontine, c’est de la confiance. Cauri garde la trace de chaque paiement pour que tout le
         monde voie la même chose.
       </p>
+      <p className="label text-center">
+        <Link href="/a-propos">À propos, confidentialité et conditions d’utilisation</Link>
+      </p>
     </main>
   );
 }

@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import type { ReactNode } from 'react';
+import { InfoIcon } from '@/components/icons';
 import { BottomNav, SideLink, SideMainLinks } from '@/components/nav';
 import { Avatar, CauriMark, Pill } from '@/components/ui';
 import { getMe, getMyTontines } from '@/lib/data';
@@ -33,7 +34,10 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
             );
           })}
         </nav>
-        <div className="mt-auto border-t border-line pt-4">
+        <div className="mt-auto flex flex-col gap-1 border-t border-line pt-4">
+          <SideLink href="/a-propos">
+            <InfoIcon size={24} />À propos
+          </SideLink>
           <SideLink href="/profil">
             <Avatar name={me.displayName} me size={32} src={myPhoto} />
             <span className="truncate">{me.displayName}</span>

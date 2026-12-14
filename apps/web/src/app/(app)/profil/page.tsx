@@ -1,4 +1,5 @@
 import { formatPhone } from '@cauri/contracts';
+import Link from 'next/link';
 import {
   changePassword,
   changePhone,
@@ -9,7 +10,7 @@ import {
 } from '@/app/actions/auth';
 import { SubmitButton } from '@/components/client';
 import { AvatarEditor, ChangePasswordButton, EditableField, PhoneField } from '@/components/forms';
-import { LogoutIcon } from '@/components/icons';
+import { ChevronIcon, InfoIcon, LogoutIcon } from '@/components/icons';
 import { getMe } from '@/lib/data';
 import { avatarPath } from '@/lib/paths';
 
@@ -59,6 +60,20 @@ export default async function ProfilePage() {
         </h2>
         <ChangePasswordButton action={changePassword} />
       </section>
+
+      <Link
+        href="/a-propos"
+        className="card flex-row items-center gap-3 text-ink! no-underline hover:border-brand-line hover:bg-brand-soft"
+      >
+        <span className="flex size-10 flex-none items-center justify-center rounded-full bg-brand-soft text-brand">
+          <InfoIcon size={22} />
+        </span>
+        <span className="flex min-w-0 grow flex-col">
+          <span className="font-semibold">À propos de Cauri</span>
+          <span className="label">Questions fréquentes, confidentialité, conditions</span>
+        </span>
+        <ChevronIcon size={20} className="flex-none text-muted" />
+      </Link>
 
       <form action={logout}>
         <SubmitButton

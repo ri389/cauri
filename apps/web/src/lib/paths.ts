@@ -1,5 +1,5 @@
 /** Pages reachable without an account. */
-export const PUBLIC_PATHS = ['/connexion', '/rejoindre'] as const;
+export const PUBLIC_PATHS = ['/connexion', '/rejoindre', '/a-propos'] as const;
 
 export function isPublicPath(pathname: string): boolean {
   return PUBLIC_PATHS.some((prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`));
