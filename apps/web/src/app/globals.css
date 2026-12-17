@@ -7,9 +7,10 @@
   --color-ink: #15201c;
   --color-ink-soft: #34413b;
   --color-muted: #56635d;
-  --color-faint: #6b7772;
+  --color-faint: #5f6b66;
   --color-line: #e1e6e4;
-  --color-field: #c5ceca;
+  /* Borders of fields and outlined buttons: 3:1 against white (WCAG 1.4.11). */
+  --color-field: #8a9590;
   --color-canvas: #f4f6f5;
   --color-track: #ecefee;
   --color-sunken: #e4e9e7;
@@ -23,6 +24,7 @@
   --color-ok: #1b6b36;
   --color-ok-soft: #e2f3e7;
   --color-ok-bright: #25a55f;
+  --color-ok-deep: #14522a;
   --color-wait: #7a4e00;
   --color-wait-deep: #5c3a00;
   --color-wait-soft: #fcefd2;
@@ -91,7 +93,7 @@
     @apply bg-late text-white hover:bg-late-deep hover:text-white;
   }
   .btn-success {
-    @apply bg-ok-bright text-white hover:bg-ok hover:text-white;
+    @apply bg-ok text-white hover:bg-ok-deep hover:text-white;
   }
   .btn-neutral {
     @apply border-[1.5px] border-solid border-field bg-white text-ink-soft hover:bg-canvas;
@@ -133,6 +135,13 @@
   .skeleton {
     @apply animate-pulse rounded-md bg-sunken;
   }
+}
+
+/* A text link with a finger-sized tap area (44 px), without changing its look. */
+@utility tap-link {
+  display: inline-flex;
+  min-height: 44px;
+  align-items: center;
 }
 
 /* Scrolls sideways (tab bars) without showing a scrollbar. */

@@ -103,9 +103,9 @@ export function Stat({
   label: string;
   value: ReactNode;
   hint?: string;
-  tone?: 'ok' | 'late';
+  tone?: 'ok' | 'wait' | 'late';
 }) {
-  const color = tone === 'ok' ? 'text-ok' : tone === 'late' ? 'text-late' : '';
+  const color = tone ? { ok: 'text-ok', wait: 'text-wait', late: 'text-late' }[tone] : '';
   return (
     <div className="flex flex-col gap-1">
       <span className="label">{label}</span>

@@ -4,13 +4,14 @@ import Link from 'next/link';
 import { ChevronIcon, PlusIcon, ReviewIcon } from '@/components/icons';
 import { EmptyState, Pill } from '@/components/ui';
 import { getMe, getMyDashboard, getMyTontines } from '@/lib/data';
+import { selectDues } from '@/lib/dues';
 import { contributionBadge, daysUntil, dueIn, firstName, plural, tontineBadge } from '@/lib/format';
 
 export const metadata = { title: 'Accueil' };
 
 export default async function HomePage() {
   const [me, dashboard, tontines] = await Promise.all([getMe(), getMyDashboard(), getMyTontines()]);
-  const dues = dashboard.dues.filter((due) => due.displayStatus !== 'CONFIRMED');
+  const { shown: dues, later } = selectDues(dashboard.dues);
 
   return (
     <>
@@ -27,7 +28,7 @@ export default async function HomePage() {
           </p>
           <Link
             href={`/tontines/${review.tontineId}/valider` as Route}
-            className="btn min-h-10 bg-wait-deep px-4 text-sm text-white! hover:bg-ink"
+            className="btn min-h-11 bg-wait-deep px-4 text-sm text-white! hover:bg-ink"
           >
             Valider
           </Link>
@@ -85,6 +86,19 @@ export default async function HomePage() {
               );
             })}
           </div>
+          {later.map((group) => (
+            <Link
+              key={group.tontineId}
+              href={`/tontines/${group.tontineId}/tours` as Route}
+              className="tap-link gap-1 self-start text-sm font-semibold"
+            >
+              {group.count > 1
+                ? `Voir les ${String(group.count)} tours suivants`
+                : 'Voir le tour suivant'}
+              {later.length > 1 && <span className="font-normal"> · {group.tontineName}</span>}
+              <ChevronIcon size={18} />
+            </Link>
+          ))}
         </section>
       )}
 

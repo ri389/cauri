@@ -16,7 +16,7 @@ import {
 import { CopyButton, SubmitButton } from '@/components/client';
 import { ActionForm, PayoutOrderEditor } from '@/components/forms';
 import { CheckIcon, DiceIcon, WhatsAppIcon } from '@/components/icons';
-import { Avatar, Notice, Pill } from '@/components/ui';
+import { Avatar, Notice } from '@/components/ui';
 import { getCurrentInvitation, getDraw, getMembers } from '@/lib/data';
 import { avatarPath } from '@/lib/paths';
 import { env } from '@/lib/env';
@@ -46,28 +46,28 @@ function MemberRows({
               src={avatarPath(member.userId, member.avatarUpdatedAt)}
             />
             <span className="flex min-w-0 grow flex-col">
-              <span className="truncate font-medium">
-                {member.displayName}
-                {me && <span className="font-normal text-muted"> (vous)</span>}
+              <span className="flex min-w-0 items-baseline gap-1">
+                <span className="truncate font-medium">{member.displayName}</span>
+                {me && <span className="flex-none text-muted">(vous)</span>}
               </span>
               {member.phone !== null && (
                 <span className="label tabular-nums">{formatPhone(member.phone)}</span>
               )}
+              {/* A small line rather than a wide pill: the name keeps its room. */}
+              {member.role === 'ORGANIZER' && (
+                <span className="text-[13px] font-semibold text-brand">Organisateur·rice</span>
+              )}
             </span>
-            {member.role === 'ORGANIZER' ? (
-              <Pill tone="info">Organisateur·rice</Pill>
-            ) : (
-              canRemove && (
-                <ActionForm
-                  action={removeMember.bind(null, tontine.id, member.membershipId)}
-                  confirm={`Retirer ${member.displayName} de la tontine ? Cette personne ne fera plus partie des membres.`}
-                  className="flex"
-                >
-                  <SubmitButton className="btn btn-danger min-h-10 px-3 text-sm" pendingLabel="…">
-                    Retirer
-                  </SubmitButton>
-                </ActionForm>
-              )
+            {member.role !== 'ORGANIZER' && canRemove && (
+              <ActionForm
+                action={removeMember.bind(null, tontine.id, member.membershipId)}
+                confirm={`Retirer ${member.displayName} de la tontine ? Cette personne ne fera plus partie des membres.`}
+                className="flex"
+              >
+                <SubmitButton className="btn btn-danger min-h-11 px-3 text-sm" pendingLabel="…">
+                  Retirer
+                </SubmitButton>
+              </ActionForm>
             )}
           </li>
         );
@@ -105,25 +105,29 @@ async function InvitationCard({ tontine }: { tontine: Tontine }) {
           href={`https://wa.me/?text=${encodeURIComponent(message)}`}
           target="_blank"
           rel="noopener noreferrer"
-          className="btn bg-[#25D366] text-white! hover:bg-[#1DA851]"
+          className="btn bg-[#075E54] text-white! hover:bg-[#054A42]"
         >
           <WhatsAppIcon size={20} />
           WhatsApp
         </a>
         <CopyButton text={url} />
       </div>
-      <div className="flex flex-wrap gap-x-4 gap-y-1">
+      <div className="grid grid-cols-2 gap-2">
         <ActionForm
           action={createInvitation.bind(null, tontine.id)}
           confirm="Créer un nouveau lien ? L’ancien ne fonctionnera plus."
-          className="flex"
+          className="flex flex-col"
         >
-          <SubmitButton className="cursor-pointer border-0 bg-transparent p-0 text-sm font-semibold text-brand underline">
+          <SubmitButton className="btn btn-neutral min-h-11 px-3 text-sm" pendingLabel="Création…">
             Nouveau lien
           </SubmitButton>
         </ActionForm>
-        <ActionForm action={revokeInvitation.bind(null, tontine.id)} className="flex">
-          <SubmitButton className="cursor-pointer border-0 bg-transparent p-0 text-sm font-semibold text-late underline">
+        <ActionForm
+          action={revokeInvitation.bind(null, tontine.id)}
+          confirm="Désactiver le lien ? Plus personne ne pourra rejoindre avec, jusqu’à ce que vous en créiez un nouveau."
+          className="flex flex-col"
+        >
+          <SubmitButton className="btn btn-danger min-h-11 px-3 text-sm" pendingLabel="…">
             Désactiver le lien
           </SubmitButton>
         </ActionForm>
@@ -153,7 +157,7 @@ async function OrderCard({ tontine, members }: { tontine: Tontine; members: read
             </p>
             <Link
               href={`/tontines/${tontine.id}/tirage` as Route}
-              className="text-sm font-semibold"
+              className="tap-link -my-2 self-start text-sm font-semibold"
             >
               Comment ça marche ?
             </Link>

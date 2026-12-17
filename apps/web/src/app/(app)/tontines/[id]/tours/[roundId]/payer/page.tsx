@@ -1,11 +1,12 @@
-import { formatDateFr, formatFcfa } from '@cauri/contracts';
+import { formatDateFr, formatFcfa, formatPhone } from '@cauri/contracts';
 import { randomUUID } from 'node:crypto';
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import { declarePayment } from '@/app/actions/payments';
+import { CopyButton } from '@/components/client';
 import { PaymentForm } from '@/components/forms';
 import { CloseIcon } from '@/components/icons';
-import { getRound, getTontine } from '@/lib/data';
+import { getMembers, getRound, getTontine } from '@/lib/data';
 import { dueIn } from '@/lib/format';
 
 export const metadata = { title: 'Déclarer un paiement' };
@@ -16,7 +17,16 @@ export default async function DeclarePage({
   params: Promise<{ id: string; roundId: string }>;
 }) {
   const { id, roundId } = await params;
-  const [tontine, round] = await Promise.all([getTontine(id), getRound(roundId)]);
+  const [tontine, round, members] = await Promise.all([
+    getTontine(id),
+    getRound(roundId),
+    getMembers(id),
+  ]);
+  // Where the money goes: the organizer, unless that is the person paying.
+  const organizer = members.find(
+    (member) =>
+      member.role === 'ORGANIZER' && member.membershipId !== tontine.myMembership.membershipId,
+  );
   const back = `/tontines/${id}`;
   const mine = round.contributions.find(
     (c) => c.membershipId === tontine.myMembership.membershipId,
@@ -51,9 +61,34 @@ export default async function DeclarePage({
           Échéance {formatDateFr(round.dueDate)} · {dueIn(round.dueDate)}
         </p>
       </div>
+      {organizer?.phone ? (
+        <div className="flex flex-col gap-2 rounded-xl border border-brand-line bg-brand-soft p-3.5">
+          <span className="label font-semibold text-brand">
+            1. Envoyez l’argent à l’organisateur·rice
+          </span>
+          <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
+            <div className="flex min-w-0 flex-col">
+              <strong className="truncate">{organizer.displayName}</strong>
+              <span className="text-lg font-semibold tabular-nums">
+                {formatPhone(organizer.phone)}
+              </span>
+            </div>
+            <CopyButton
+              // Mobile Money apps expect the local number, without +229.
+              text={organizer.phone.replace(/^\+229/, '')}
+              label="Copier le numéro"
+              copiedLabel="Numéro copié"
+              className="btn btn-secondary min-h-11 px-3.5 text-[15px]"
+            />
+          </div>
+          <span className="label">En espèces, ou par Mobile Money à ce numéro.</span>
+        </div>
+      ) : null}
       <p className="label text-sm">
-        Payez d’abord l’organisateur·rice (espèces ou Mobile Money), puis déclarez-le ici. Le
-        paiement sera « En attente » jusqu’à sa confirmation.
+        {organizer?.phone
+          ? '2. Déclarez-le ici.'
+          : 'Payez d’abord l’organisateur·rice (espèces ou Mobile Money), puis déclarez-le ici.'}{' '}
+        Le paiement sera « En attente » jusqu’à sa confirmation.
       </p>
       <PaymentForm
         action={declarePayment.bind(null, { contributionId: mine.id, back })}

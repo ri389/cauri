@@ -16,7 +16,7 @@ export default async function RoundsPage({ params }: { params: Promise<{ id: str
   const [rounds, avatars] = await Promise.all([getRounds(id), getMemberAvatars(id)]);
 
   return (
-    <ol className="m-0 grid list-none gap-3 p-0 md:grid-cols-2">
+    <ol className="m-0 grid list-none grid-cols-1 gap-3 p-0 md:grid-cols-2">
       {rounds.map((round) => (
         <li key={round.id}>
           <Link
@@ -28,7 +28,11 @@ export default async function RoundsPage({ params }: { params: Promise<{ id: str
                 <strong className="text-[17px]">Tour {round.number}</strong>
                 <span className="label">{formatDateFr(round.dueDate)}</span>
               </div>
-              <RoundBadge round={round} />
+              <span className="flex items-center gap-1">
+                <RoundBadge round={round} />
+                {/* The whole card opens the round: the arrow says so, at the top. */}
+                <ChevronIcon size={20} className="-mr-1 text-muted" />
+              </span>
             </div>
             <div className="flex items-center gap-2.5">
               <Avatar
@@ -37,11 +41,12 @@ export default async function RoundsPage({ params }: { params: Promise<{ id: str
                 size={32}
                 src={avatars.get(round.beneficiary.membershipId)}
               />
-              <span className="text-[15px]">
+              <span className="min-w-0 truncate text-[15px]">
                 <span className="text-muted">Pour </span>
-                {round.beneficiary.displayName}
+                {round.beneficiary.membershipId === tontine.myMembership.membershipId
+                  ? 'vous'
+                  : round.beneficiary.displayName}
               </span>
-              <ChevronIcon size={20} className="ml-auto text-muted" />
             </div>
             <RoundProgress round={round} />
             <RoundCounts counts={round.counts} />

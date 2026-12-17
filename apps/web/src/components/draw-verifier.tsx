@@ -19,7 +19,6 @@ export function DrawVerifier({ record }: { record: DrawRecord }) {
   return (
     <div className="flex flex-col gap-3">
       <div className="flex flex-col gap-1.5">
-        <span className="label">Ordre tiré</span>
         <ol className="m-0 flex list-none flex-col gap-1.5 p-0">
           {record.resultOrder.map((membershipId, index) => (
             <li

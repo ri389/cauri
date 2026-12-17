@@ -157,7 +157,7 @@ export default function AboutPage() {
   return (
     <main className="mx-auto flex w-full max-w-[760px] flex-col gap-5 px-4 py-6 lg:px-8 lg:py-10">
       <div className="flex items-center justify-between gap-3">
-        <Link href="/" className="flex items-center gap-2.5 text-ink! no-underline">
+        <Link href="/" className="flex min-h-11 items-center gap-2.5 text-ink! no-underline">
           <CauriMark size={30} />
           <span className="text-lg font-extrabold tracking-tight">Cauri</span>
         </Link>
@@ -184,7 +184,7 @@ export default function AboutPage() {
             <li key={id}>
               <a
                 href={`#${id}`}
-                className="pill pill-info min-h-10 px-3.5 text-sm no-underline hover:bg-brand-line"
+                className="pill pill-info min-h-11 px-3.5 text-sm no-underline hover:bg-brand-line"
               >
                 {label}
               </a>

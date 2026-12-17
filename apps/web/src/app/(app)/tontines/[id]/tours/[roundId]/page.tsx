@@ -1,11 +1,15 @@
 import type { Contribution } from '@cauri/contracts';
 import { formatDateFr, formatFcfa, formatInstantFr, paymentMethodLabelsFr } from '@cauri/contracts';
+import { randomUUID } from 'node:crypto';
 import type { Route } from 'next';
 import Link from 'next/link';
-import { BackIcon } from '@/components/icons';
+import { confirmDeclaration, recordPayment, rejectDeclaration } from '@/app/actions/payments';
+import { SubmitButton } from '@/components/client';
+import { ActionForm, ReviewButtons } from '@/components/forms';
+import { BackIcon, CashIcon } from '@/components/icons';
 import { PayoutSection, RoundBadge, RoundCounts, RoundProgress } from '@/components/round';
 import { Avatar, Pill } from '@/components/ui';
-import { getMemberAvatars, getRound, getTontine } from '@/lib/data';
+import { getMemberAvatars, getRound, getRounds, getTontine } from '@/lib/data';
 import { contributionBadge, dueIn } from '@/lib/format';
 
 export async function generateMetadata({ params }: { params: Promise<{ roundId: string }> }) {
@@ -23,7 +27,7 @@ function History({ contribution }: { contribution: Contribution }) {
         const rejected = declaration.status === 'REJECTED';
         return (
           <li key={declaration.id} className="flex flex-col text-[13px]">
-            <span className={rejected ? 'text-muted line-through' : ''}>
+            <span className={rejected ? 'text-muted' : ''}>
               {paymentMethodLabelsFr[declaration.method]}
               {declaration.reference ? ` · réf. ${declaration.reference}` : ''} · déclaré le{' '}
               {formatInstantFr(declaration.declaredAt)}
@@ -36,7 +40,9 @@ function History({ contribution }: { contribution: Contribution }) {
               </span>
             )}
             {rejected && (
-              <span className="text-late">Rejeté : « {declaration.rejectionReason} »</span>
+              <span className="font-medium text-late">
+                Déclaration rejetée : « {declaration.rejectionReason} »
+              </span>
             )}
           </li>
         );
@@ -45,25 +51,67 @@ function History({ contribution }: { contribution: Contribution }) {
   );
 }
 
+/** Confirm or reject a declaration, or record cash, right where the payment is shown. */
+function OrganizerActions({ contribution }: { contribution: Contribution }) {
+  if (contribution.displayStatus === 'DECLARED') {
+    const submitted = contribution.declarations.find((d) => d.status === 'SUBMITTED');
+    if (!submitted) return null;
+    return (
+      <div className="mt-1">
+        <ReviewButtons
+          confirmAction={confirmDeclaration.bind(null, submitted.id)}
+          rejectAction={rejectDeclaration.bind(null, submitted.id)}
+        />
+      </div>
+    );
+  }
+  if (contribution.displayStatus === 'PENDING' || contribution.displayStatus === 'LATE') {
+    return (
+      <ActionForm
+        action={recordPayment}
+        className="mt-1 flex flex-col gap-2"
+        confirm={`Enregistrer le paiement de ${contribution.displayName} ? ${formatFcfa(contribution.amountDue)} reçus en espèces, confirmés directement.`}
+      >
+        <input type="hidden" name="contributionId" value={contribution.id} />
+        <input type="hidden" name="idempotencyKey" value={randomUUID()} />
+        <SubmitButton className="btn btn-secondary min-h-11" pendingLabel="Enregistrement…">
+          <CashIcon size={20} />
+          Espèces reçues
+        </SubmitButton>
+      </ActionForm>
+    );
+  }
+  return null;
+}
+
 export default async function RoundPage({
   params,
 }: {
   params: Promise<{ id: string; roundId: string }>;
 }) {
   const { id, roundId } = await params;
-  const [tontine, round, avatars] = await Promise.all([
+  const [tontine, round, avatars, rounds] = await Promise.all([
     getTontine(id),
     getRound(roundId),
     getMemberAvatars(id),
+    getRounds(id),
   ]);
   const myMembershipId = tontine.myMembership.membershipId;
   const organizer = tontine.myMembership.role === 'ORGANIZER';
+  // The organizer acts here, as on the review page: cash for the current round
+  // or anything due, not for rounds further ahead.
+  const current = rounds.find((item) => !item.paidOut);
+  const canAct =
+    organizer &&
+    tontine.status === 'ACTIVE' &&
+    !round.paidOut &&
+    (round.id === current?.id || round.urgency !== 'UPCOMING');
 
   return (
     <div className="flex flex-col gap-4">
       <Link
         href={`/tontines/${id}/tours` as Route}
-        className="inline-flex items-center gap-1 text-sm font-semibold"
+        className="tap-link -my-2 gap-1 self-start text-sm font-semibold"
       >
         <BackIcon size={18} />
         Tous les tours
@@ -88,7 +136,11 @@ export default async function RoundPage({
           />
           <div className="flex flex-col">
             <span className="label">Reçoit le pot</span>
-            <strong>{round.beneficiary.displayName}</strong>
+            <strong>
+              {round.beneficiary.membershipId === myMembershipId
+                ? 'Vous'
+                : round.beneficiary.displayName}
+            </strong>
           </div>
           <span className="amount ml-auto text-lg">{formatFcfa(round.expectedPot)}</span>
         </div>
@@ -117,13 +169,14 @@ export default async function RoundPage({
                 />
                 <div className="flex min-w-0 grow flex-col gap-1.5">
                   <div className="flex items-center justify-between gap-2">
-                    <strong className="truncate">
-                      {contribution.displayName}
-                      {me && <span className="font-normal text-muted"> (vous)</span>}
-                    </strong>
+                    <span className="flex min-w-0 items-baseline gap-1">
+                      <strong className="truncate">{contribution.displayName}</strong>
+                      {me && <span className="flex-none text-muted">(vous)</span>}
+                    </span>
                     <Pill tone={badge.tone}>{badge.label}</Pill>
                   </div>
                   <History contribution={contribution} />
+                  {canAct && <OrganizerActions contribution={contribution} />}
                   {canDeclare && (
                     <Link
                       href={`/tontines/${id}/tours/${round.id}/payer` as Route}
@@ -143,7 +196,7 @@ export default async function RoundPage({
         <h2 id="versement" className="title text-lg">
           Versement
         </h2>
-        <PayoutSection round={round} organizer={organizer} />
+        <PayoutSection round={round} organizer={organizer} myMembershipId={myMembershipId} />
       </section>
     </div>
   );

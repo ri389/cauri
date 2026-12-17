@@ -753,12 +753,13 @@ export function CreateTontineForm({ action, today }: { action: FormAction; today
           <input
             name="contributionAmount"
             inputMode="numeric"
-            className={`input rounded-r-none! text-lg font-bold ${fields.contributionAmount ? 'border-late!' : ''}`}
+            // Typed digits are bold; the example stays light, so it is not taken for a value.
+            className={`input rounded-r-none! text-lg font-bold placeholder:text-base placeholder:font-normal ${fields.contributionAmount ? 'border-late!' : ''}`}
             value={amount}
             onChange={(event) => {
               setAmount(groupDigits(event.target.value));
             }}
-            placeholder="10 000"
+            placeholder="Ex. : 10 000"
             aria-describedby="amount-hint"
             required
           />
@@ -1073,7 +1074,7 @@ function Dialog({
           </h2>
           <button
             type="button"
-            className="btn btn-neutral min-h-11 px-2.5"
+            className="btn btn-neutral min-h-11 min-w-11 px-2.5"
             aria-label="Fermer"
             onClick={() => dialogRef.current?.close()}
           >
@@ -1147,7 +1148,7 @@ export function EditableField({
       </div>
       <button
         type="button"
-        className="btn btn-neutral min-h-11 px-2.5"
+        className="btn btn-neutral min-h-11 min-w-11 px-2.5"
         aria-label={`Modifier : ${label.toLocaleLowerCase('fr')}`}
         onClick={dialog.open}
       >
@@ -1188,7 +1189,7 @@ export function PhoneField({ phone, action }: { phone: string; action: FormActio
       </div>
       <button
         type="button"
-        className="btn btn-neutral min-h-11 px-2.5"
+        className="btn btn-neutral min-h-11 min-w-11 px-2.5"
         aria-label="Modifier : téléphone"
         onClick={dialog.open}
       >
@@ -1262,7 +1263,7 @@ export function EmailField({
       </div>
       <button
         type="button"
-        className="btn btn-neutral min-h-11 px-2.5"
+        className="btn btn-neutral min-h-11 min-w-11 px-2.5"
         aria-label={email === null ? 'Ajouter : adresse e-mail' : 'Modifier : adresse e-mail'}
         onClick={dialog.open}
       >

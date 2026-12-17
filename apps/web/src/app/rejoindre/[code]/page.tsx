@@ -21,7 +21,10 @@ export default async function InvitationPage({ params }: { params: Promise<{ cod
 
   return (
     <main className="mx-auto flex min-h-dvh w-full max-w-[440px] flex-col justify-center gap-6 px-5 py-10">
-      <Link href="/" className="flex items-center justify-center gap-2 text-ink! no-underline">
+      <Link
+        href="/"
+        className="flex min-h-11 items-center justify-center gap-2 text-ink! no-underline"
+      >
         <CauriMark size={36} />
         <span className="text-xl font-extrabold tracking-tight">Cauri</span>
       </Link>

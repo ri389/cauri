@@ -85,12 +85,22 @@ export function Toaster({ flash }: { flash: string | null }) {
   );
 }
 
-export function CopyButton({ text, label = 'Copier' }: { text: string; label?: string }) {
+export function CopyButton({
+  text,
+  label = 'Copier',
+  copiedLabel = 'Lien copié',
+  className = 'btn btn-secondary',
+}: {
+  text: string;
+  label?: string;
+  copiedLabel?: string;
+  className?: string;
+}) {
   const [copied, setCopied] = useState(false);
   return (
     <button
       type="button"
-      className="btn btn-secondary"
+      className={className}
       onClick={async () => {
         await navigator.clipboard.writeText(text);
         setCopied(true);
@@ -100,7 +110,7 @@ export function CopyButton({ text, label = 'Copier' }: { text: string; label?: s
       }}
     >
       {copied ? <CheckIcon size={20} /> : <CopyIcon size={20} />}
-      <span aria-live="polite">{copied ? 'Lien copié' : label}</span>
+      <span aria-live="polite">{copied ? copiedLabel : label}</span>
     </button>
   );
 }
@@ -130,7 +140,7 @@ export function DaysRange({
         onChange={(event) => {
           setValue(Number(event.target.value));
         }}
-        className="flex-1 accent-brand"
+        className="h-11 flex-1 cursor-pointer accent-brand"
         aria-valuetext={`${value} jours`}
       />
       <span className="amount w-16 text-right">

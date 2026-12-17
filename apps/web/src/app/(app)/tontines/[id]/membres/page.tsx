@@ -14,7 +14,8 @@ export default async function MembersPage({ params }: { params: Promise<{ id: st
   );
 
   return (
-    <ul className="m-0 grid list-none gap-3 p-0 md:grid-cols-2">
+    // grid-cols-1 bounds the column: a long name is cut, it does not widen the page.
+    <ul className="m-0 grid list-none grid-cols-1 gap-3 p-0 md:grid-cols-2">
       {ordered.map((member) => {
         const me = member.membershipId === tontine.myMembership.membershipId;
         const standing = member.standing;
@@ -27,13 +28,23 @@ export default async function MembersPage({ params }: { params: Promise<{ id: st
               src={avatarPath(member.userId, member.avatarUpdatedAt)}
             />
             <div className="flex min-w-0 grow flex-col gap-0.5">
-              <strong className="truncate">
-                {member.displayName}
-                {me && <span className="font-normal text-muted"> (vous)</span>}
-              </strong>
-              {member.phone !== null && (
-                <span className="label tabular-nums">{formatPhone(member.phone)}</span>
-              )}
+              <span className="flex min-w-0 items-baseline gap-1">
+                <strong className="truncate">{member.displayName}</strong>
+                {me && <span className="flex-none text-muted">(vous)</span>}
+              </span>
+              {member.phone !== null &&
+                (me ? (
+                  <span className="label tabular-nums">{formatPhone(member.phone)}</span>
+                ) : (
+                  // Tap to call: handy to remind someone of a payment.
+                  <a
+                    href={`tel:${member.phone}`}
+                    className="tap-link -my-2.5 self-start text-[13px] font-medium tabular-nums"
+                    aria-label={`Appeler ${member.displayName} au ${formatPhone(member.phone)}`}
+                  >
+                    {formatPhone(member.phone)}
+                  </a>
+                ))}
               <span className="label">
                 {member.payoutPosition !== null && `Passe au tour ${member.payoutPosition}`}
                 {standing?.hasReceivedPayout && ' · a reçu le pot ✓'}

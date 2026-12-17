@@ -6,7 +6,7 @@ import Link from 'next/link';
 import { recordPayout } from '@/app/actions/payments';
 import { contributionBadge, dueIn, urgencyBadge } from '@/lib/format';
 import { PaymentForm } from './forms';
-import { CashIcon, CheckIcon } from './icons';
+import { CashIcon, CheckIcon, ChevronIcon } from './icons';
 import { Avatar, Pill, ProgressBar } from './ui';
 
 /** "3 payés · 1 en attente · 1 en retard · 1 à payer", omitting zeros. */
@@ -85,9 +85,9 @@ export function ContributionList({
               size={36}
               src={avatars.get(contribution.membershipId)}
             />
-            <span className="min-w-0 grow truncate">
-              {contribution.displayName}
-              {me && <span className="text-muted"> (vous)</span>}
+            <span className="flex min-w-0 grow items-baseline gap-1">
+              <span className="truncate">{contribution.displayName}</span>
+              {me && <span className="flex-none text-muted">(vous)</span>}
             </span>
             <Pill tone={badge.tone}>{badge.label}</Pill>
           </li>
@@ -98,14 +98,25 @@ export function ContributionList({
 }
 
 /** Payout of a round: done, possible (organizer), or not yet. */
-export function PayoutSection({ round, organizer }: { round: RoundDetail; organizer: boolean }) {
+export function PayoutSection({
+  round,
+  organizer,
+  myMembershipId,
+}: {
+  round: RoundDetail;
+  organizer: boolean;
+  myMembershipId: string;
+}) {
+  const toMe = round.beneficiary.membershipId === myMembershipId;
   if (round.payout) {
     return (
       <div className="flex items-start gap-3 rounded-xl bg-ok-soft px-3.5 py-3 text-ok">
         <CheckIcon size={22} />
         <div className="flex flex-col text-sm">
           <strong>
-            Pot de {formatFcfa(round.payout.amount)} versé à {round.beneficiary.displayName}
+            {toMe
+              ? `Pot de ${formatFcfa(round.payout.amount)} versé : vous l’avez reçu`
+              : `Pot de ${formatFcfa(round.payout.amount)} versé à ${round.beneficiary.displayName}`}
           </strong>
           <span>
             le {formatInstantFr(round.payout.paidAt)} · {paymentMethodLabelsFr[round.payout.method]}
@@ -118,8 +129,8 @@ export function PayoutSection({ round, organizer }: { round: RoundDetail; organi
   if (!organizer) {
     return (
       <p className="label">
-        Le pot sera versé à {round.beneficiary.displayName} quand tous les paiements seront
-        confirmés.
+        {toMe ? 'Le pot vous sera versé' : `Le pot sera versé à ${round.beneficiary.displayName}`}{' '}
+        quand tous les paiements seront confirmés.
       </p>
     );
   }
@@ -150,6 +161,52 @@ export function PayoutSection({ round, organizer }: { round: RoundDetail; organi
         />
       </div>
     </details>
+  );
+}
+
+/**
+ * What the signed-in member has to do in this round, at the top of the card:
+ * the main action of a member is not buried under the list of payments.
+ */
+function MyPayment({
+  round,
+  tontineId,
+  myMembershipId,
+}: {
+  round: RoundDetail;
+  tontineId: string;
+  myMembershipId: string;
+}) {
+  const mine = round.contributions.find((c) => c.membershipId === myMembershipId);
+  if (!mine || mine.displayStatus === 'CONFIRMED') return null;
+  if (mine.displayStatus === 'DECLARED') {
+    return (
+      <p className="m-0 rounded-xl bg-wait-soft px-3.5 py-3 text-sm text-wait-deep">
+        <strong>Votre paiement est déclaré.</strong> Il attend la confirmation de
+        l’organisateur·rice.
+      </p>
+    );
+  }
+  const late = mine.displayStatus === 'LATE';
+  return (
+    <div
+      className={`flex flex-col gap-3 rounded-xl border p-3.5 ${
+        late ? 'border-late-line bg-late-soft' : 'border-brand-line bg-brand-soft'
+      }`}
+    >
+      <div className="flex items-baseline justify-between gap-2">
+        <span className={`text-sm font-semibold ${late ? 'text-late-deep' : 'text-brand'}`}>
+          Votre paiement · {dueIn(round.dueDate)}
+        </span>
+        <span className="amount text-lg">{formatFcfa(mine.amountDue)}</span>
+      </div>
+      <Link
+        href={`/tontines/${tontineId}/tours/${round.id}/payer` as Route}
+        className="btn btn-primary"
+      >
+        J’ai payé le tour {round.number}
+      </Link>
+    </div>
   );
 }
 
@@ -199,15 +256,17 @@ export function CurrentRoundCard({
         </div>
         <span className="amount ml-auto text-lg">{formatFcfa(round.expectedPot)}</span>
       </div>
+      <MyPayment round={round} tontineId={tontineId} myMembershipId={myMembershipId} />
       <RoundProgress round={round} />
       <RoundCounts counts={round.counts} />
       <ContributionList round={round} myMembershipId={myMembershipId} avatars={avatars} />
-      <PayoutSection round={round} organizer={organizer} />
+      <PayoutSection round={round} organizer={organizer} myMembershipId={myMembershipId} />
       <Link
         href={`/tontines/${tontineId}/tours/${round.id}` as Route}
-        className="text-sm font-semibold"
+        className="tap-link -my-2 gap-1 self-start text-sm font-semibold"
       >
         Détail du tour {round.number}
+        <ChevronIcon size={18} />
       </Link>
     </section>
   );

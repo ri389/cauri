@@ -62,7 +62,9 @@ export default async function LoginPage({
         monde voie la même chose.
       </p>
       <p className="label text-center">
-        <Link href="/a-propos">À propos, confidentialité et conditions d’utilisation</Link>
+        <Link href="/a-propos" className="tap-link justify-center">
+          À propos, confidentialité et conditions d’utilisation
+        </Link>
       </p>
     </main>
   );

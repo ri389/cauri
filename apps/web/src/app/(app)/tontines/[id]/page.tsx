@@ -5,7 +5,7 @@ import { CheckIcon, ReviewIcon } from '@/components/icons';
 import { CurrentRoundCard } from '@/components/round';
 import { Notice, ProgressBar, Stat } from '@/components/ui';
 import { getMemberAvatars, getTontine, getTontineDashboard } from '@/lib/data';
-import { plural } from '@/lib/format';
+import { dueIn, plural } from '@/lib/format';
 import { Preparation } from './preparation';
 
 export async function generateMetadata({ params }: { params: Promise<{ id: string }> }) {
@@ -23,7 +23,8 @@ export default async function TontinePage({ params }: { params: Promise<{ id: st
   const organizer = tontine.myMembership.role === 'ORGANIZER';
   const myMembershipId = tontine.myMembership.membershipId;
   const mine = round?.contributions.find((c) => c.membershipId === myMembershipId);
-  const canDeclare = mine && (mine.displayStatus === 'PENDING' || mine.displayStatus === 'LATE');
+  // "À jour" only says nothing is late: a payment due now must still show.
+  const dueNow = mine?.displayStatus === 'PENDING' && round ? round : null;
 
   return (
     <>
@@ -42,7 +43,7 @@ export default async function TontinePage({ params }: { params: Promise<{ id: st
           </p>
           <Link
             href={`/tontines/${id}/valider` as Route}
-            className="btn min-h-10 bg-wait-deep px-4 text-sm text-white! hover:bg-ink"
+            className="btn min-h-11 bg-wait-deep px-4 text-sm text-white! hover:bg-ink"
           >
             Valider
           </Link>
@@ -85,31 +86,20 @@ export default async function TontinePage({ params }: { params: Promise<{ id: st
                 />
                 <Stat
                   label="Statut"
-                  value={standing.upToDate ? 'À jour' : 'En retard'}
-                  tone={standing.upToDate ? 'ok' : 'late'}
+                  value={!standing.upToDate ? 'En retard' : dueNow ? 'À payer' : 'À jour'}
+                  tone={!standing.upToDate ? 'late' : dueNow ? 'wait' : 'ok'}
                   hint={
-                    standing.declaredCount > 0
-                      ? `${plural(standing.declaredCount, 'paiement')} en attente`
-                      : undefined
+                    dueNow && standing.upToDate
+                      ? `Tour ${String(dueNow.number)} · ${dueIn(dueNow.dueDate)}`
+                      : standing.declaredCount > 0
+                        ? `${plural(standing.declaredCount, 'paiement')} en attente`
+                        : undefined
                   }
                 />
                 {standing.lateAmount > 0 && (
                   <Stat label="À régulariser" value={formatFcfa(standing.lateAmount)} tone="late" />
                 )}
               </div>
-              {canDeclare && round && (
-                <Link
-                  href={`/tontines/${id}/tours/${round.id}/payer` as Route}
-                  className="btn btn-primary"
-                >
-                  J’ai payé le tour {round.number}
-                </Link>
-              )}
-              {mine?.displayStatus === 'DECLARED' && (
-                <p className="label">
-                  Votre paiement du tour {round?.number} attend la confirmation.
-                </p>
-              )}
             </section>
           )}
 

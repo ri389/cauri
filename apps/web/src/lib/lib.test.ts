@@ -13,6 +13,7 @@ import {
   tontineBadge,
   urgencyBadge,
 } from './format';
+import { selectDues } from './dues';
 import { describeEvent, type JournalLine } from './journal';
 import { avatarPath, isPublicPath, loginPath, safeNextPath } from './paths';
 import { accessTokenExpiry, needsRefresh } from './tokens';
@@ -203,5 +204,46 @@ describe('journal', () => {
     expect(flat(describeEvent({ ...event('TONTINE_STARTED', {}), actor: null }, names))).toBe(
       'Tontine démarrée par Cauri',
     );
+  });
+});
+
+describe('selectDues', () => {
+  const due = (
+    tontineId: string,
+    roundNumber: number,
+    displayStatus: 'PENDING' | 'LATE' | 'DECLARED' | 'CONFIRMED',
+  ) => ({
+    contributionId: `${tontineId}-${String(roundNumber)}`,
+    tontineId,
+    tontineName: `Tontine ${tontineId}`,
+    roundId: `r${String(roundNumber)}`,
+    roundNumber,
+    dueDate: parseCalendarDate(`2027-0${String(roundNumber)}-05`),
+    amountDue: 10_000,
+    displayStatus,
+    urgency: 'UPCOMING' as const,
+  });
+
+  it('keeps only the next round to pay of each tontine, and counts the others', () => {
+    const { shown, later } = selectDues([
+      due('a', 3, 'PENDING'),
+      due('a', 2, 'PENDING'),
+      due('b', 2, 'PENDING'),
+      due('a', 4, 'PENDING'),
+    ]);
+    expect(shown.map((d) => d.contributionId)).toEqual(['a-2', 'b-2']);
+    expect(later).toEqual([{ tontineId: 'a', tontineName: 'Tontine a', count: 2 }]);
+  });
+
+  it('always shows late and declared payments, and skips confirmed ones', () => {
+    const { shown, later } = selectDues([
+      due('a', 1, 'LATE'),
+      due('a', 2, 'DECLARED'),
+      due('a', 3, 'PENDING'),
+      due('a', 4, 'CONFIRMED'),
+      due('a', 5, 'PENDING'),
+    ]);
+    expect(shown.map((d) => d.roundNumber)).toEqual([1, 2, 3]);
+    expect(later).toEqual([{ tontineId: 'a', tontineName: 'Tontine a', count: 1 }]);
   });
 });
