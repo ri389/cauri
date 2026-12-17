@@ -2,6 +2,7 @@ export * from './audit.js';
 export * from './auth.js';
 export * from './common.js';
 export * from './dashboard.js';
+export * from './display.js';
 export * from './draw.js';
 export * from './errors.js';
 export * from './fr.js';

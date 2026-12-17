@@ -1,0 +1,80 @@
+name: Mobile builds
+
+# Native builds run on EAS (Expo's build service): Android on Linux, iOS on
+# macOS, whatever the machine that starts them. Started by hand from the
+# Actions tab; each build then appears on expo.dev.
+on:
+  workflow_dispatch:
+    inputs:
+      platform:
+        description: Platform
+        type: choice
+        options: [all, android, ios]
+        default: all
+      profile:
+        description: Build profile (eas.json)
+        type: choice
+        options: [preview, production]
+        default: preview
+      api_url:
+        description: API address the app calls (e.g. https://api.cauri.bj)
+        type: string
+        required: true
+      site_url:
+        description: Web site address the app links to (e.g. https://cauri.bj)
+        type: string
+        required: true
+
+concurrency:
+  group: mobile-${{ github.ref }}
+
+jobs:
+  build:
+    name: EAS build
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: apps/mobile
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: pnpm/action-setup@v6
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+
+      - run: pnpm install --frozen-lockfile
+        working-directory: .
+
+      - name: Check
+        run: pnpm typecheck && pnpm lint && pnpm test
+
+      - uses: expo/expo-github-action@v8
+        with:
+          eas-version: latest
+          token: ${{ secrets.EXPO_TOKEN }}
+
+      # Links the app to its EAS project (created on the first run).
+      - name: Link the EAS project
+        run: eas init --non-interactive --force
+
+      # The build runs on EAS, which does not see this runner's environment:
+      # the addresses go into the profile, then into the app's bundle.
+      - name: Set the addresses
+        run: |
+          jq --arg profile "$PROFILE" --arg api "$API_URL" --arg site "$SITE_URL" \
+            '.build[$profile].env = {EXPO_PUBLIC_API_URL: $api, EXPO_PUBLIC_SITE_URL: $site}' \
+            eas.json > eas.tmp.json
+          mv eas.tmp.json eas.json
+        env:
+          PROFILE: ${{ inputs.profile }}
+          API_URL: ${{ inputs.api_url }}
+          SITE_URL: ${{ inputs.site_url }}
+
+      - name: Build
+        run: eas build --non-interactive --no-wait --platform "$PLATFORM" --profile "$PROFILE"
+        env:
+          PLATFORM: ${{ inputs.platform }}
+          PROFILE: ${{ inputs.profile }}

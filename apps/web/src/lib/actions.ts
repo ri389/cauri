@@ -1,5 +1,6 @@
 import 'server-only';
 import { unstable_rethrow } from 'next/navigation';
+import { fieldMessageFr } from '@cauri/contracts';
 import type { z } from 'zod';
 import { ApiProblem, ApiUnavailable } from './api';
 
@@ -9,31 +10,7 @@ export type { ActionState };
 
 export const NETWORK_ERROR = 'Connexion impossible. Vérifiez votre réseau, puis réessayez.';
 
-/** French messages for invalid fields, by field name. */
-const FIELD_MESSAGES: Readonly<Record<string, string>> = {
-  phone: 'Entrez un numéro béninois valide, par exemple 01 97 00 00 01.',
-  password: 'Le mot de passe ne remplit pas toutes les conditions ci-dessus.',
-  newPassword: 'Le mot de passe ne remplit pas toutes les conditions ci-dessus.',
-  currentPassword: 'Entrez votre mot de passe actuel.',
-  firstName: 'Entrez votre ou vos prénoms.',
-  lastName: 'Entrez votre nom.',
-  code: 'Entrez le code à 6 chiffres reçu par e-mail.',
-  email: 'Entrez une adresse e-mail valide, par exemple awa@exemple.com.',
-  identifier: 'Entrez votre numéro (par exemple 01 97 00 00 01) ou votre adresse e-mail.',
-  confirmPassword: 'Les deux mots de passe ne correspondent pas.',
-  name: 'Donnez un nom à la tontine (3 à 80 caractères).',
-  contributionAmount:
-    'Entrez un montant entier entre 500\u00a0FCFA et 5\u00a0000\u00a0000\u00a0FCFA.',
-  startDate: 'Choisissez une date de début.',
-  frequency: 'Choisissez un intervalle de 1 à 31 jours, 1 à 12 semaines ou 1 à 12 mois.',
-  payoutOrderMode: 'Choisissez un ordre de passage.',
-  gracePeriodDays: 'Le délai de grâce doit rester plus court qu’un tour (14 jours au plus).',
-  method: 'Choisissez un moyen de paiement.',
-  reference: 'La référence fait au plus 64 caractères.',
-  reason: 'Expliquez le rejet en 3 à 280 caractères.',
-};
-
-const fieldMessage = (field: string) => FIELD_MESSAGES[field] ?? 'Valeur invalide.';
+const fieldMessage = fieldMessageFr;
 
 /** Validates form input with a contract schema, with French messages per field. */
 export function parseForm<S extends z.ZodType>(

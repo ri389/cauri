@@ -1,0 +1,179 @@
+import {
+  contributionBadge,
+  daysUntil,
+  dueIn,
+  firstName,
+  formatDateFr,
+  formatFcfa,
+  frequencyLabelFr,
+  myDashboardSchema,
+  plural,
+  roleLabelsFr,
+  selectDues,
+  tontineBadge,
+  tontineListSchema,
+  type MyDue,
+  type Tontine,
+} from '@cauri/contracts';
+import { StyleSheet, View } from 'react-native';
+import { ReviewIcon } from '@/components/icons';
+import {
+  Card,
+  EmptyState,
+  ErrorBanner,
+  Label,
+  Loading,
+  Pill,
+  Screen,
+  Text,
+  Title,
+} from '@/components/ui';
+import { useSession, useUser } from '@/lib/session';
+import { useApi } from '@/lib/use-api';
+import { colors } from '@/theme';
+
+export default function HomeScreen() {
+  const user = useUser();
+  const { reload } = useSession();
+  const dashboard = useApi('/me/dashboard', myDashboardSchema);
+  const tontines = useApi('/tontines', tontineListSchema);
+
+  const refreshing = dashboard.refreshing || tontines.refreshing;
+  const onRefresh = () => {
+    void Promise.all([dashboard.refresh(), tontines.refresh(), reload()]);
+  };
+
+  const error = dashboard.error ?? tontines.error;
+  const ready = dashboard.data !== undefined && tontines.data !== undefined;
+
+  return (
+    <Screen refreshing={refreshing} onRefresh={onRefresh}>
+      <Title size={26}>Bonjour, {firstName(user.firstName)}</Title>
+      {error !== undefined && <ErrorBanner>{error}</ErrorBanner>}
+      {!ready && error === undefined && <Loading />}
+      {dashboard.data?.pendingReviews.map((review) => (
+        <View key={review.tontineId} style={styles.review}>
+          <ReviewIcon size={24} color={colors.waitDeep} />
+          <Text size={15} color={colors.waitDeep} style={styles.grow}>
+            <Text weight="semibold" size={15} color={colors.waitDeep}>
+              {plural(review.count, 'paiement')} à valider
+            </Text>{' '}
+            dans {review.tontineName}
+          </Text>
+        </View>
+      ))}
+      {dashboard.data && <Dues dues={dashboard.data.dues} />}
+      {tontines.data && <MyTontines tontines={tontines.data.items} />}
+    </Screen>
+  );
+}
+
+function Dues({ dues }: { dues: readonly MyDue[] }) {
+  const { shown, later } = selectDues(dues);
+  if (shown.length === 0) return null;
+  return (
+    <View style={styles.section}>
+      <Title size={18}>À payer</Title>
+      {shown.map((due) => {
+        const badge = contributionBadge(due.displayStatus);
+        const days = daysUntil(due.dueDate);
+        const late = due.displayStatus === 'LATE';
+        const declared = due.displayStatus === 'DECLARED';
+        return (
+          <Card key={due.contributionId} style={late && styles.lateCard}>
+            <View style={styles.row}>
+              <View style={styles.grow}>
+                <Text weight="semibold">{due.tontineName}</Text>
+                <Label>
+                  Tour {due.roundNumber} · échéance {formatDateFr(due.dueDate)}
+                </Label>
+              </View>
+              <Pill tone={badge.tone}>{badge.label}</Pill>
+            </View>
+            <Text weight="bold" size={30} style={styles.amount}>
+              {formatFcfa(due.amountDue)}
+            </Text>
+            {declared ? (
+              <Label>Déclaré. En attente de confirmation par l’organisateur·rice.</Label>
+            ) : (
+              <Text
+                weight="semibold"
+                size={14}
+                color={late ? colors.late : days <= 3 ? colors.wait : colors.muted}
+              >
+                {dueIn(due.dueDate)}
+              </Text>
+            )}
+          </Card>
+        );
+      })}
+      {later.map((group) => (
+        <Label key={group.tontineId}>
+          {group.count > 1 ? `Puis ${String(group.count)} tours suivants` : 'Puis un tour suivant'}
+          {later.length > 1 ? ` · ${group.tontineName}` : ''}
+        </Label>
+      ))}
+    </View>
+  );
+}
+
+function MyTontines({ tontines }: { tontines: readonly Tontine[] }) {
+  return (
+    <View style={styles.section}>
+      <Title size={18}>Mes tontines</Title>
+      {tontines.length === 0 ? (
+        <EmptyState title="Aucune tontine pour l’instant">
+          Ouvrez le lien d’invitation reçu sur WhatsApp, ou créez votre tontine sur le site Cauri.
+        </EmptyState>
+      ) : (
+        tontines.map((tontine) => {
+          const badge = tontineBadge(tontine.status);
+          return (
+            <Card key={tontine.id}>
+              <View style={styles.row}>
+                <Text weight="semibold" size={17} style={styles.grow}>
+                  {tontine.name}
+                </Text>
+                <Pill tone={badge.tone}>{badge.label}</Pill>
+              </View>
+              <Text weight="bold" size={18} style={styles.amount}>
+                {formatFcfa(tontine.contributionAmount)}{' '}
+                <Text size={18} color={colors.muted}>
+                  · {frequencyLabelFr(tontine.frequency).toLocaleLowerCase('fr')}
+                </Text>
+              </Text>
+              <Label>
+                {plural(tontine.memberCount, 'membre')}
+                {tontine.myMembership.role === 'ORGANIZER' && (
+                  <Text weight="semibold" size={13} color={colors.brand}>
+                    {' · '}
+                    {roleLabelsFr.ORGANIZER}
+                  </Text>
+                )}
+              </Label>
+            </Card>
+          );
+        })
+      )}
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  section: { gap: 12 },
+  row: { flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between', gap: 8 },
+  grow: { flex: 1 },
+  amount: { fontVariant: ['tabular-nums'] },
+  lateCard: { borderColor: colors.lateLine },
+  review: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    borderRadius: 16,
+    borderWidth: 1,
+    borderColor: colors.waitLine,
+    backgroundColor: colors.waitSoft,
+    paddingHorizontal: 16,
+    paddingVertical: 12,
+  },
+});

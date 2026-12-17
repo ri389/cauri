@@ -20,6 +20,8 @@ pnpm check                # format, lint, types, tests
 pnpm --filter @cauri/web test:e2e     # parcours complet dans un navigateur (API démarrée)
 ```
 
+Application mobile (Android et iOS, Expo) : avec l'API démarrée, `pnpm --filter @cauri/mobile dev`, puis scannez le QR code avec Expo Go, sur un téléphone connecté au même Wi-Fi que l'ordinateur. L'application appelle l'API sur l'adresse de l'ordinateur, port 4580. Les builds installables (APK Android, iOS) se lancent depuis l'onglet Actions de GitHub, workflow « Mobile builds » (EAS, voir D-039).
+
 Avant le premier `test:e2e` : `pnpm --filter @cauri/web exec playwright install chromium`.
 
 Documentation de l'API : http://localhost:4580/docs (spécification OpenAPI : `/api/v1/openapi.json`).
@@ -31,6 +33,7 @@ Comptes de démonstration : `+2290197000001` (Akossiwa, organisatrice) à `+2290
 ```
 apps/api          API REST Fastify (/api/v1), Prisma, migrations
 apps/web          Site Next.js (rendu serveur, server actions, session en cookies httpOnly)
+apps/mobile       Application React Native (Expo, Expo Router) pour Android et iOS
 packages/domain   Règles métier pures (tours, tirage vérifiable, statuts, journal d'audit)
 packages/contracts Schémas Zod partagés web + mobile, codes d'erreur, libellés français
 packages/config   Configuration TypeScript et ESLint partagée

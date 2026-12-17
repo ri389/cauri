@@ -344,6 +344,8 @@ test('the profile is edited through dialogs', async ({ page }) => {
 test('a forgotten password: the address, then the code sent to it by email', async ({
   browser,
 }) => {
+  // Sign-up, sign-out, then the reset: several emailed codes to wait for.
+  test.setTimeout(90_000);
   const page = await newPage(browser);
   const phone = randomPhone();
   const email = addressFor(phone);
