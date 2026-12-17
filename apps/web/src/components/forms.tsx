@@ -1299,7 +1299,7 @@ function EmailSteps({
 
   if (sentTo === null) {
     return (
-      <DialogForm action={requestAction} onDone={codeSent}>
+      <DialogForm key="address" action={requestAction} onDone={codeSent}>
         {(fields) => (
           <>
             <TextField
@@ -1333,7 +1333,7 @@ function EmailSteps({
     );
   }
   return (
-    <DialogForm action={confirmAction} onDone={onDone}>
+    <DialogForm key="code" action={confirmAction} onDone={onDone}>
       {(fields) => (
         <>
           <p className="m-0 text-ink-soft">
