@@ -1,33 +1,26 @@
-import { Tabs } from 'expo-router';
-import { HomeIcon, UserIcon } from '@/components/icons';
+import { Stack } from 'expo-router';
 import { colors, fonts } from '@/theme';
 
+/** Signed-in screens: the tabs, and the tontine screens stacked above them. */
 export default function SignedInLayout() {
   return (
-    <Tabs
+    <Stack
       screenOptions={{
-        headerShown: false,
-        tabBarActiveTintColor: colors.brand,
-        tabBarInactiveTintColor: colors.muted,
-        tabBarLabelStyle: { fontFamily: fonts.semibold, fontSize: 12 },
-        tabBarStyle: { backgroundColor: colors.white, borderTopColor: colors.line },
-        sceneStyle: { backgroundColor: colors.canvas },
+        headerShadowVisible: false,
+        headerStyle: { backgroundColor: colors.canvas },
+        headerTintColor: colors.brand,
+        headerTitleStyle: { fontFamily: fonts.semibold, color: colors.ink },
+        headerBackButtonDisplayMode: 'minimal',
+        contentStyle: { backgroundColor: colors.canvas },
       }}
     >
-      <Tabs.Screen
-        name="index"
-        options={{
-          title: 'Accueil',
-          tabBarIcon: ({ color, size }) => <HomeIcon color={color} size={size} />,
-        }}
+      <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
+      <Stack.Screen name="tontines/[id]/index" options={{ title: '' }} />
+      <Stack.Screen name="tontines/[id]/tours/[roundId]/index" options={{ title: '' }} />
+      <Stack.Screen
+        name="tontines/[id]/tours/[roundId]/payer"
+        options={{ title: 'Déclarer mon paiement', presentation: 'modal' }}
       />
-      <Tabs.Screen
-        name="profil"
-        options={{
-          title: 'Profil',
-          tabBarIcon: ({ color, size }) => <UserIcon color={color} size={size} />,
-        }}
-      />
-    </Tabs>
+    </Stack>
   );
 }

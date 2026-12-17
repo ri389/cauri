@@ -19,7 +19,11 @@ export interface ApiData<T> {
  * (after a payment, the home screen is up to date). What was loaded stays
  * on screen while it reloads.
  */
-export function useApi<S extends z.ZodType>(path: `/${string}`, schema: S): ApiData<z.output<S>> {
+export function useApi<S extends z.ZodType>(
+  /** Null: nothing to load (yet), e.g. data that depends on other data. */
+  path: `/${string}` | null,
+  schema: S,
+): ApiData<z.output<S>> {
   const [data, setData] = useState<z.output<S>>();
   const [error, setError] = useState<string>();
   const [refreshing, setRefreshing] = useState(false);
@@ -27,6 +31,7 @@ export function useApi<S extends z.ZodType>(path: `/${string}`, schema: S): ApiD
 
   const load = useCallback(async () => {
     const call = ++latest.current;
+    if (path === null) return;
     try {
       const result = await api.request(path, { schema });
       if (call !== latest.current) return;

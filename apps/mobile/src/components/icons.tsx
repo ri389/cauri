@@ -39,6 +39,12 @@ export const UserIcon = icon(
 export const BackIcon = icon(<Path d="M15 18l-6-6 6-6" />, 2.2);
 export const ChevronIcon = icon(<Path d="M9 6l6 6-6 6" />, 2.2);
 export const CheckIcon = icon(<Path d="M5 12l5 5L20 7" />, 2.6);
+export const CopyIcon = icon(
+  <>
+    <Path d="M11 9h7a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2h-7a2 2 0 0 1-2-2v-7a2 2 0 0 1 2-2z" />
+    <Path d="M5 15V5a2 2 0 0 1 2-2h10" />
+  </>,
+);
 export const ReviewIcon = icon(
   <>
     <Path d="M9 11l3 3 8-8" />

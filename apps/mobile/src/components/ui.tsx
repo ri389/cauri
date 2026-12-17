@@ -248,12 +248,86 @@ export function EmptyState({ title, children }: { title: string; children: React
   );
 }
 
-export function Avatar({ initials, size = 40 }: { initials: string; size?: number }) {
+/** Initials in a circle; the signed-in person's own is filled with the brand colour. */
+export function Avatar({
+  initials,
+  size = 40,
+  me = false,
+}: {
+  initials: string;
+  size?: number;
+  me?: boolean;
+}) {
   return (
-    <View style={[styles.avatar, { width: size, height: size }]}>
-      <Text weight="bold" size={size * 0.36} color={colors.brand}>
+    <View
+      style={[
+        styles.avatar,
+        { width: size, height: size },
+        me && { backgroundColor: colors.brand },
+      ]}
+      accessibilityElementsHidden
+      importantForAccessibility="no-hide-descendants"
+    >
+      <Text weight="bold" size={Math.round(size * 0.35)} color={me ? colors.white : colors.brand}>
         {initials}
       </Text>
+    </View>
+  );
+}
+
+/** Confirmed (green) then declared (amber) shares of a total. */
+export function ProgressBar({
+  confirmed,
+  declared = 0,
+  total,
+  label,
+  thin = false,
+  color = colors.okBright,
+}: {
+  confirmed: number;
+  declared?: number;
+  total: number;
+  label: string;
+  thin?: boolean;
+  color?: string;
+}) {
+  const share = (value: number) => (total > 0 ? Math.min(100, (value / total) * 100) : 0);
+  const done = share(confirmed);
+  return (
+    <View
+      accessibilityRole="progressbar"
+      accessibilityLabel={label}
+      accessibilityValue={{ min: 0, max: 100, now: Math.round(done) }}
+      style={[styles.track, { height: thin ? 8 : 12 }]}
+    >
+      <View style={{ width: `${done}%`, backgroundColor: color }} />
+      {declared > 0 && (
+        <View style={{ width: `${share(declared)}%`, backgroundColor: colors.waitBright }} />
+      )}
+    </View>
+  );
+}
+
+/** A label above a value, as in the "Ma situation" grid. */
+export function Stat({
+  label,
+  value,
+  hint,
+  tone,
+}: {
+  label: string;
+  value: string;
+  hint?: string | undefined;
+  tone?: 'ok' | 'wait' | 'late' | undefined;
+}) {
+  const color = tone ? { ok: colors.ok, wait: colors.wait, late: colors.late }[tone] : colors.ink;
+  return (
+    <View style={styles.stat}>
+      <Label>{label}</Label>
+      <Text weight="bold" size={17} color={color}>
+        {value}
+      </Text>
+      {hint !== undefined && <Label>{hint}</Label>}
     </View>
   );
 }
@@ -337,5 +411,12 @@ export const styles = StyleSheet.create({
     borderRadius: radius.pill,
     backgroundColor: '#dce9ee',
   },
+  track: {
+    flexDirection: 'row',
+    overflow: 'hidden',
+    borderRadius: radius.pill,
+    backgroundColor: colors.track,
+  },
+  stat: { width: '50%', gap: 1, paddingRight: 8, paddingVertical: 6 },
   loading: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 40 },
 });

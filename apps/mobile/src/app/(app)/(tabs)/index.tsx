@@ -15,9 +15,12 @@ import {
   type MyDue,
   type Tontine,
 } from '@cauri/contracts';
+import { router } from 'expo-router';
 import { StyleSheet, View } from 'react-native';
-import { ReviewIcon } from '@/components/icons';
+import { ChevronIcon, ReviewIcon } from '@/components/icons';
+import { payPath } from '@/components/round';
 import {
+  Button,
   Card,
   EmptyState,
   ErrorBanner,
@@ -96,22 +99,39 @@ function Dues({ dues }: { dues: readonly MyDue[] }) {
             {declared ? (
               <Label>Déclaré. En attente de confirmation par l’organisateur·rice.</Label>
             ) : (
-              <Text
-                weight="semibold"
-                size={14}
-                color={late ? colors.late : days <= 3 ? colors.wait : colors.muted}
-              >
-                {dueIn(due.dueDate)}
-              </Text>
+              <>
+                <Text
+                  weight="semibold"
+                  size={14}
+                  color={late ? colors.late : days <= 3 ? colors.wait : colors.muted}
+                >
+                  {dueIn(due.dueDate)}
+                </Text>
+                <Button
+                  onPress={() => {
+                    router.push(payPath(due.tontineId, due.roundId));
+                  }}
+                >
+                  J’ai payé
+                </Button>
+              </>
             )}
           </Card>
         );
       })}
       {later.map((group) => (
-        <Label key={group.tontineId}>
-          {group.count > 1 ? `Puis ${String(group.count)} tours suivants` : 'Puis un tour suivant'}
-          {later.length > 1 ? ` · ${group.tontineName}` : ''}
-        </Label>
+        <Button
+          key={group.tontineId}
+          variant="link"
+          style={styles.start}
+          onPress={() => {
+            router.push({ pathname: '/tontines/[id]', params: { id: group.tontineId } });
+          }}
+        >
+          {(group.count > 1
+            ? `Voir les ${String(group.count)} tours suivants`
+            : 'Voir le tour suivant') + (later.length > 1 ? ` · ${group.tontineName}` : '')}
+        </Button>
       ))}
     </View>
   );
@@ -129,7 +149,13 @@ function MyTontines({ tontines }: { tontines: readonly Tontine[] }) {
         tontines.map((tontine) => {
           const badge = tontineBadge(tontine.status);
           return (
-            <Card key={tontine.id}>
+            <Card
+              key={tontine.id}
+              accessibilityLabel={tontine.name}
+              onPress={() => {
+                router.push({ pathname: '/tontines/[id]', params: { id: tontine.id } });
+              }}
+            >
               <View style={styles.row}>
                 <Text weight="semibold" size={17} style={styles.grow}>
                   {tontine.name}
@@ -142,15 +168,18 @@ function MyTontines({ tontines }: { tontines: readonly Tontine[] }) {
                   · {frequencyLabelFr(tontine.frequency).toLocaleLowerCase('fr')}
                 </Text>
               </Text>
-              <Label>
-                {plural(tontine.memberCount, 'membre')}
-                {tontine.myMembership.role === 'ORGANIZER' && (
-                  <Text weight="semibold" size={13} color={colors.brand}>
-                    {' · '}
-                    {roleLabelsFr.ORGANIZER}
-                  </Text>
-                )}
-              </Label>
+              <View style={styles.row}>
+                <Label style={styles.grow}>
+                  {plural(tontine.memberCount, 'membre')}
+                  {tontine.myMembership.role === 'ORGANIZER' && (
+                    <Text weight="semibold" size={13} color={colors.brand}>
+                      {' · '}
+                      {roleLabelsFr.ORGANIZER}
+                    </Text>
+                  )}
+                </Label>
+                <ChevronIcon size={20} color={colors.muted} />
+              </View>
             </Card>
           );
         })
@@ -163,6 +192,7 @@ const styles = StyleSheet.create({
   section: { gap: 12 },
   row: { flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between', gap: 8 },
   grow: { flex: 1 },
+  start: { alignSelf: 'flex-start', marginLeft: -8 },
   amount: { fontVariant: ['tabular-nums'] },
   lateCard: { borderColor: colors.lateLine },
   review: {

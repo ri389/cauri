@@ -229,5 +229,11 @@ export function createApiClient(options: ApiClientOptions) {
     async hasSession(): Promise<boolean> {
       return (await current()) !== null;
     },
+
+    /** The API address, for resources loaded outside `request` (profile photos). */
+    baseUrl,
+
+    /** A valid access token, for those resources' authorization header. */
+    accessToken: validAccessToken,
   };
 }
