@@ -16,7 +16,13 @@ import { AuthService } from './modules/auth/auth-service.js';
 import { LoginThrottle } from './modules/auth/login-throttle.js';
 import { argon2Hasher } from './modules/auth/passwords.js';
 import { authRoutes } from './modules/auth/routes.js';
-import { BrevoMailer, LogMailer, type Mailer } from './modules/auth/mailer.js';
+import {
+  BrevoMailer,
+  DevOutbox,
+  LogMailer,
+  ReservedAddressMailer,
+  type Mailer,
+} from './modules/auth/mailer.js';
 import { AccessTokens } from './modules/auth/tokens.js';
 import { AuditService } from './modules/audit/audit-service.js';
 import { DashboardService } from './modules/dashboard/dashboard-service.js';
@@ -29,6 +35,7 @@ import { paymentRoutes } from './modules/payments/routes.js';
 import { MembershipService } from './modules/tontines/membership-service.js';
 import { tontineRoutes } from './modules/tontines/routes.js';
 import { TontineService } from './modules/tontines/tontine-service.js';
+import { devRoutes } from './routes/dev.js';
 import { healthRoutes } from './routes/health.js';
 
 /** Dependencies shared by every route plugin (explicit, easy to fake in tests). */
@@ -50,7 +57,10 @@ export interface AppDependencies {
   env: Env;
   prisma: PrismaClient;
   clock?: Clock;
-  /** Defaults to Brevo when configured, otherwise to writing emails to the log. */
+  /**
+   * Defaults to Brevo when configured, otherwise to writing emails to the log;
+   * reserved addresses (…@cauri.test) are never sent to (see ReservedAddressMailer).
+   */
   mailer?: Mailer;
 }
 
@@ -95,13 +105,15 @@ export async function buildApp(deps: AppDependencies) {
     genReqId: () => randomUUID(),
   }).withTypeProvider<ZodTypeProvider>();
 
+  // In development, emails to reserved addresses are kept for the e2e tests.
+  const outbox = env.NODE_ENV === 'development' ? new DevOutbox() : undefined;
   const auth = new AuthService({
     prisma,
     clock,
     accessTokens: new AccessTokens(env.JWT_ACCESS_SECRET, clock),
     hasher: argon2Hasher,
     throttle: new LoginThrottle(clock),
-    mailer: deps.mailer ?? defaultMailer(env, app.log),
+    mailer: deps.mailer ?? new ReservedAddressMailer(defaultMailer(env, app.log), outbox),
     logger: app.log,
     appUrl: env.PUBLIC_URL,
   });
@@ -140,6 +152,7 @@ export async function buildApp(deps: AppDependencies) {
   await app.register(paymentRoutes, { ...context, prefix: API_PREFIX });
   await app.register(readRoutes, { ...context, prefix: API_PREFIX });
   await app.register(profileRoutes, { ...context, prefix: API_PREFIX });
+  if (outbox) await app.register(devRoutes, { outbox, prefix: API_PREFIX });
 
   return app;
 }

@@ -15,6 +15,8 @@ export interface TestUser {
   userId: string;
   token: string;
   phone: string;
+  /** Confirmed at sign-up. */
+  email: string;
   displayName: string;
   api: ApiClient;
 }
@@ -65,10 +67,24 @@ export async function signUp(ctx: TestContext, displayName = 'Membre Test'): Pro
   const firstName = displayName.slice(0, cut);
   const lastName = displayName.slice(cut + 1);
   const phone = uniquePhone();
+  const email = `${phone.slice(1)}@cauri.test`;
+  const codeResponse = await ctx.app.inject({
+    method: 'POST',
+    url: '/api/v1/auth/register/code',
+    payload: { phone, email, firstName },
+  });
+  expect(codeResponse.statusCode).toBe(202);
   const response = await ctx.app.inject({
     method: 'POST',
     url: '/api/v1/auth/register',
-    payload: { phone, password: 'Motdepasse-solide1', firstName, lastName },
+    payload: {
+      phone,
+      email,
+      code: ctx.mailer.lastCode(email),
+      password: 'Motdepasse-solide1',
+      firstName,
+      lastName,
+    },
   });
   expect(response.statusCode).toBe(201);
   const { user, tokens } = authResponseSchema.parse(response.json());
@@ -76,6 +92,7 @@ export async function signUp(ctx: TestContext, displayName = 'Membre Test'): Pro
     userId: user.id,
     token: tokens.accessToken,
     phone,
+    email,
     displayName,
     api: apiClient(ctx, tokens.accessToken),
   };
@@ -86,7 +103,7 @@ export async function signIn(ctx: TestContext, user: TestUser): Promise<TestUser
   const response = await ctx.app.inject({
     method: 'POST',
     url: '/api/v1/auth/login',
-    payload: { phone: user.phone, password: 'Motdepasse-solide1' },
+    payload: { identifier: user.phone, password: 'Motdepasse-solide1' },
   });
   expect(response.statusCode).toBe(200);
   const { tokens } = authResponseSchema.parse(response.json());

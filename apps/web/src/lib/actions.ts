@@ -19,6 +19,7 @@ const FIELD_MESSAGES: Readonly<Record<string, string>> = {
   lastName: 'Entrez votre nom.',
   code: 'Entrez le code à 6 chiffres reçu par e-mail.',
   email: 'Entrez une adresse e-mail valide, par exemple awa@exemple.com.',
+  identifier: 'Entrez votre numéro (par exemple 01 97 00 00 01) ou votre adresse e-mail.',
   confirmPassword: 'Les deux mots de passe ne correspondent pas.',
   name: 'Donnez un nom à la tontine (3 à 80 caractères).',
   contributionAmount:

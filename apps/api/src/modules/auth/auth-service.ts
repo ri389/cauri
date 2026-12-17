@@ -14,7 +14,12 @@ import type { LoginThrottle } from './login-throttle.js';
 import type { PasswordHasher } from './passwords.js';
 import type { FastifyBaseLogger } from 'fastify';
 import type { Mailer } from './mailer.js';
-import { emailChangedEmail, emailConfirmationEmail, passwordResetEmail } from './emails.js';
+import {
+  emailChangedEmail,
+  emailConfirmationEmail,
+  passwordResetEmail,
+  signupEmail,
+} from './emails.js';
 import {
   generateRefreshToken,
   hashToken,
@@ -52,6 +57,7 @@ const UNFINISHED_TONTINE_STATUSES = ['DRAFT', 'MEMBERS_LOCKED', 'ACTIVE'] as con
 const hashResetCode = (userId: string, code: string) => hashToken(`${userId}:${code}`);
 const hashEmailCode = (userId: string, email: string, code: string) =>
   hashToken(`${userId}:${email}:${code}`);
+const hashSignupCode = (email: string, code: string) => hashToken(`signup:${email}:${code}`);
 
 const newCode = () =>
   String(randomInt(0, 10 ** RESET_CODE_LENGTH)).padStart(RESET_CODE_LENGTH, '0');
@@ -105,9 +111,68 @@ export class AuthService {
 
   constructor(private readonly deps: AuthDependencies) {}
 
+  /**
+   * Sign-up, step 1: the number and the address must be free; a code goes to
+   * the address. At most {@link RESET_CODES_PER_HOUR} codes per address and hour.
+   */
+  async requestSignupCode(input: {
+    phone: string;
+    email: string;
+    firstName: string;
+  }): Promise<void> {
+    const { prisma, clock, mailer, logger, appUrl } = this.deps;
+    const now = clock.now();
+    const [phoneOwner, emailOwner] = await Promise.all([
+      prisma.user.findUnique({ where: { phone: input.phone }, select: { id: true } }),
+      prisma.user.findUnique({ where: { email: input.email }, select: { id: true } }),
+    ]);
+    if (phoneOwner) throw phoneTaken();
+    if (emailOwner) throw emailTaken();
+    const recent = await prisma.signupCode.count({
+      where: { email: input.email, createdAt: { gt: new Date(now.getTime() - HOUR_MS) } },
+    });
+    if (recent >= RESET_CODES_PER_HOUR) {
+      throw new ApiError(429, 'RATE_LIMITED', 'Too many codes requested, try again later');
+    }
+
+    const code = newCode();
+    await prisma.$transaction([
+      // Only the latest code is valid.
+      prisma.signupCode.updateMany({
+        where: { email: input.email, usedAt: null },
+        data: { usedAt: now },
+      }),
+      prisma.signupCode.create({
+        data: {
+          email: input.email,
+          codeHash: hashSignupCode(input.email, code),
+          createdAt: now,
+          expiresAt: new Date(now.getTime() + RESET_CODE_TTL_MS),
+        },
+      }),
+    ]);
+    try {
+      await mailer.send({
+        to: input.email,
+        ...signupEmail({
+          firstName: input.firstName,
+          code,
+          validMinutes: CODE_VALID_MINUTES,
+          appUrl,
+        }),
+      });
+    } catch (error) {
+      logger.error({ err: error }, 'Sign-up code not sent');
+      throw emailNotSent();
+    }
+  }
+
+  /** Sign-up, step 2: creates the account, its address confirmed by the code, and opens a session. */
   async register(
     input: {
       phone: string;
+      email: string;
+      code: string;
       password: string;
       firstName: string;
       lastName: string;
@@ -115,21 +180,54 @@ export class AuthService {
     },
     meta: SessionMeta,
   ): Promise<AuthResult> {
-    const passwordHash = await this.deps.hasher.hash(input.password);
+    const { prisma, clock, hasher } = this.deps;
+    const now = clock.now();
+    const invalidCode = () =>
+      new ApiError(422, 'EMAIL_CODE_INVALID', 'The confirmation code is wrong or expired');
+    const latest = await prisma.signupCode.findFirst({
+      where: { email: input.email, usedAt: null },
+      orderBy: { createdAt: 'desc' },
+    });
+    if (!latest || latest.expiresAt <= now || latest.attempts >= RESET_CODE_MAX_ATTEMPTS) {
+      throw invalidCode();
+    }
+    if (latest.codeHash !== hashSignupCode(input.email, input.code)) {
+      await prisma.signupCode.update({
+        where: { id: latest.id },
+        data: { attempts: { increment: 1 } },
+      });
+      throw invalidCode();
+    }
+
+    const passwordHash = await hasher.hash(input.password);
     let user: User;
     try {
-      user = await this.deps.prisma.user.create({
-        data: {
-          phone: input.phone,
-          firstName: input.firstName,
-          lastName: input.lastName,
-          displayName: fullName(input.firstName, input.lastName),
-          passwordHash,
-        },
+      user = await prisma.$transaction(async (tx) => {
+        const consumed = await tx.signupCode.updateMany({
+          where: { id: latest.id, usedAt: null },
+          data: { usedAt: now },
+        });
+        if (consumed.count === 0) throw invalidCode();
+        return tx.user.create({
+          data: {
+            phone: input.phone,
+            email: input.email,
+            emailVerifiedAt: now,
+            firstName: input.firstName,
+            lastName: input.lastName,
+            displayName: fullName(input.firstName, input.lastName),
+            passwordHash,
+          },
+        });
       });
     } catch (error) {
       if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') {
-        throw phoneTaken();
+        // Taken between the two steps: say which one.
+        const phoneOwner = await prisma.user.findUnique({
+          where: { phone: input.phone },
+          select: { id: true },
+        });
+        throw phoneOwner ? phoneTaken() : emailTaken();
       }
       throw error;
     }
@@ -137,23 +235,33 @@ export class AuthService {
     return { user: toUserDto(user), tokens };
   }
 
+  /** Signs in with the phone number or the confirmed email address, and the password. */
   async login(
-    input: { phone: string; password: string; clientType: ClientType },
+    input: {
+      identifier: { kind: 'phone' | 'email'; value: string };
+      password: string;
+      clientType: ClientType;
+    },
     meta: SessionMeta,
   ): Promise<AuthResult> {
     const { throttle, hasher, prisma } = this.deps;
-    if (throttle.isBlocked(input.phone)) {
-      throw new ApiError(429, 'RATE_LIMITED', 'Too many failed attempts for this phone number');
+    const { kind, value } = input.identifier;
+    const user = await prisma.user.findUnique({
+      where: kind === 'email' ? { email: value } : { phone: value },
+    });
+    // Failures count per account, whichever identifier is typed.
+    const key = user ? `user:${user.id}` : `${kind}:${value}`;
+    if (throttle.isBlocked(key)) {
+      throw new ApiError(429, 'RATE_LIMITED', 'Too many failed attempts for this account');
     }
-    const user = await prisma.user.findUnique({ where: { phone: input.phone } });
     const valid = user?.passwordHash
       ? await hasher.verify(user.passwordHash, input.password)
       : await hasher.verify(await this.getDummyHash(), input.password).then(() => false);
     if (!user || !valid) {
-      throttle.recordFailure(input.phone);
-      throw new ApiError(401, 'INVALID_CREDENTIALS', 'Invalid phone number or password');
+      throttle.recordFailure(key);
+      throw new ApiError(401, 'INVALID_CREDENTIALS', 'Invalid credentials');
     }
-    throttle.reset(input.phone);
+    throttle.reset(key);
     const tokens = await this.openSession(user.id, input.clientType, meta);
     return { user: toUserDto(user), tokens };
   }

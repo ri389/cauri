@@ -49,7 +49,8 @@ const requestCode = (phone: string) => post('/auth/password-reset/request', { ph
 const resetWith = (phone: string, code: string, newPassword = NEW_PASSWORD) =>
   post('/auth/password-reset/confirm', { phone, code, newPassword });
 
-const login = (phone: string, password: string) => post('/auth/login', { phone, password });
+const login = (identifier: string, password: string) =>
+  post('/auth/login', { identifier, password });
 
 const errorCode = (response: { json(): unknown }) => problemSchema.parse(response.json()).code;
 
@@ -156,6 +157,11 @@ describe('forgotten password', () => {
 
   it('sends nothing to an account without a confirmed address, and answers the same', async () => {
     const user = await signUp(ctx, 'Sans Adresse');
+    // Accounts opened before sign-up asked for an address have none.
+    await ctx.prisma.user.update({
+      where: { id: user.userId },
+      data: { email: null, emailVerifiedAt: null },
+    });
     const before = mailer.sent.length;
     expectStatus(await requestCode(user.phone), 202);
     expect(mailer.sent.length).toBe(before);
@@ -185,7 +191,8 @@ describe('email address', () => {
     expectStatus(await askEmailCode(user, ` ${email.toUpperCase()} `), 202);
     const sent = mailer.sent.at(-1);
     expect(sent?.to).toBe(email);
-    expect(expectBody(await user.api.get('/me'), 200, userSchema).email).toBeNull();
+    // Until then, the account keeps the address confirmed at sign-up.
+    expect(expectBody(await user.api.get('/me'), 200, userSchema).email).toBe(user.email);
 
     const updated = expectBody(
       await confirmEmail(user, mailer.lastCode(email) ?? ''),
@@ -287,9 +294,19 @@ describe('account deletion', () => {
     expect(row.deletedAt).not.toBeNull();
     expect(await ctx.prisma.session.count({ where: { userId: user.userId } })).toBe(0);
 
-    // The number can open a new account.
+    // The number and the address can open a new account.
+    expectStatus(
+      await post('/auth/register/code', {
+        phone: user.phone,
+        email: user.email,
+        firstName: 'Gisèle',
+      }),
+      202,
+    );
     const again = await post('/auth/register', {
       phone: user.phone,
+      email: user.email,
+      code: mailer.lastCode(user.email),
       password: PASSWORD,
       firstName: 'Gisèle',
       lastName: 'Adjovi',

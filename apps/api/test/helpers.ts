@@ -11,12 +11,14 @@ export const TEST_JWT_SECRET = 'test-secret-that-is-at-least-32-characters-long'
 export interface TestContext {
   app: App;
   prisma: PrismaClient;
+  /** Every email the API sends (sign-up codes included). */
+  mailer: FakeMailer;
   close(): Promise<void>;
 }
 
 /** A full application wired to the test database, as the restricted app role. */
 export async function createTestContext(
-  options: { clock?: Clock; authRateLimitPerMinute?: number; mailer?: Mailer } = {},
+  options: { clock?: Clock; authRateLimitPerMinute?: number; mailer?: FakeMailer } = {},
 ): Promise<TestContext> {
   const env = parseEnv({
     NODE_ENV: 'test',
@@ -26,15 +28,17 @@ export async function createTestContext(
     AUTH_RATE_LIMIT_PER_MINUTE: String(options.authRateLimitPerMinute ?? 10_000),
   });
   const prisma = createPrismaClient(env.DATABASE_URL);
+  const mailer = options.mailer ?? new FakeMailer();
   const app = await buildApp({
     env,
     prisma,
+    mailer,
     ...(options.clock ? { clock: options.clock } : {}),
-    ...(options.mailer ? { mailer: options.mailer } : {}),
   });
   return {
     app,
     prisma,
+    mailer,
     async close() {
       await app.close();
       await prisma.$disconnect();

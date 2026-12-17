@@ -61,27 +61,6 @@ export function fullName(firstName: string, lastName: string): string {
   return [firstName, lastName].filter((part) => part !== '').join(' ');
 }
 
-export const registerBodySchema = z
-  .object({
-    phone: phoneSchema,
-    password: passwordSchema,
-    firstName: firstNameSchema,
-    lastName: lastNameSchema,
-    clientType: z.enum(CLIENT_TYPES).default('WEB'),
-  })
-  .meta({ id: 'RegisterBody' });
-export type RegisterBody = z.input<typeof registerBodySchema>;
-
-export const loginBodySchema = z
-  .object({
-    phone: phoneSchema,
-    // Never reveal password rules at login: any non-empty string is checked.
-    password: z.string().min(1).max(PASSWORD_MAX_LENGTH),
-    clientType: z.enum(CLIENT_TYPES).default('WEB'),
-  })
-  .meta({ id: 'LoginBody' });
-export type LoginBody = z.input<typeof loginBodySchema>;
-
 export const refreshBodySchema = z
   .object({ refreshToken: z.string().min(1).max(200) })
   .meta({ id: 'RefreshBody' });
@@ -124,6 +103,69 @@ export const emailSchema = z
   .max(254)
   .pipe(z.email())
   .meta({ description: 'Email address (stored lowercase)', example: 'awa@example.com' });
+
+/**
+ * Sign-up, step 1: checks that the number and the address are free, then sends
+ * a code to the address. The first name greets the person in the email.
+ */
+export const signupCodeBodySchema = z
+  .object({
+    phone: phoneSchema,
+    email: emailSchema,
+    firstName: firstNameSchema,
+  })
+  .meta({ id: 'SignupCodeBody' });
+export type SignupCodeBody = z.input<typeof signupCodeBodySchema>;
+
+/** Sign-up, step 2: the account, with the code received at its address. */
+export const registerBodySchema = z
+  .object({
+    phone: phoneSchema,
+    email: emailSchema,
+    code: oneTimeCodeSchema,
+    password: passwordSchema,
+    firstName: firstNameSchema,
+    lastName: lastNameSchema,
+    clientType: z.enum(CLIENT_TYPES).default('WEB'),
+  })
+  .meta({ id: 'RegisterBody' });
+export type RegisterBody = z.input<typeof registerBodySchema>;
+
+/**
+ * What a person signs in with: their phone number or their confirmed email
+ * address. Anything with an "@" is read as an address.
+ */
+export const loginIdentifierSchema = z
+  .string()
+  .trim()
+  .min(1)
+  .max(254)
+  .transform((value, context) => {
+    const parsed = value.includes('@')
+      ? emailSchema.safeParse(value)
+      : phoneSchema.safeParse(value);
+    if (!parsed.success) {
+      context.addIssue({ code: 'custom', message: 'Not a phone number or an email address' });
+      return z.NEVER;
+    }
+    return value.includes('@')
+      ? { kind: 'email' as const, value: parsed.data }
+      : { kind: 'phone' as const, value: parsed.data };
+  })
+  .meta({
+    description: 'Phone number or email address of the account',
+    example: '01 97 00 00 01',
+  });
+
+export const loginBodySchema = z
+  .object({
+    identifier: loginIdentifierSchema,
+    // Never reveal password rules at login: any non-empty string is checked.
+    password: z.string().min(1).max(PASSWORD_MAX_LENGTH),
+    clientType: z.enum(CLIENT_TYPES).default('WEB'),
+  })
+  .meta({ id: 'LoginBody' });
+export type LoginBody = z.input<typeof loginBodySchema>;
 
 /**
  * Step 1 of a forgotten password: send a code to the confirmed email address

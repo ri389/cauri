@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { emailChangedEmail, emailConfirmationEmail, passwordResetEmail } from './emails.js';
+import {
+  emailChangedEmail,
+  emailConfirmationEmail,
+  passwordResetEmail,
+  signupEmail,
+} from './emails.js';
 
 const appUrl = 'https://cauri.example/';
 
@@ -59,5 +64,15 @@ describe('emailChangedEmail', () => {
     expect(email.text).toContain('neuve@exemple.bj');
     expect(email.html).toContain('neuve@exemple.bj');
     expect(email.html).toContain('href="https://cauri.example/profil"');
+  });
+});
+
+describe('signupEmail', () => {
+  it('welcomes the person with the code', () => {
+    const email = signupEmail({ firstName: 'Awa', code: '314159', validMinutes: 15, appUrl });
+    expect(email.subject).toContain('314159');
+    expect(email.text).toContain('314159');
+    expect(email.html).toContain('Bienvenue sur Cauri');
+    expect(email.html).toContain('Bonjour Awa,');
   });
 });

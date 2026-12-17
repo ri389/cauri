@@ -191,6 +191,23 @@ model EmailVerificationCode {
   @@map("email_verification_codes")
 }
 
+/// A code sent at sign-up, before the account exists: it proves the address
+/// is read by the person who registers (see docs/decisions.md, D-037).
+model SignupCode {
+  id        String    @id @default(uuid(7)) @db.Uuid
+  /// The address being confirmed (lowercase).
+  email     String
+  /// SHA-256 of the code: the code itself is never stored.
+  codeHash  String    @map("code_hash")
+  attempts  Int       @default(0)
+  createdAt DateTime  @map("created_at") @db.Timestamptz(3)
+  expiresAt DateTime  @map("expires_at") @db.Timestamptz(3)
+  usedAt    DateTime? @map("used_at") @db.Timestamptz(3)
+
+  @@index([email, createdAt])
+  @@map("signup_codes")
+}
+
 /// One device = one session = one refresh-token family.
 model Session {
   id            String     @id @default(uuid(7)) @db.Uuid

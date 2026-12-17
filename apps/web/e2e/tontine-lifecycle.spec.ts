@@ -12,14 +12,52 @@ function randomPhone(): string {
   return `0196${digits}`;
 }
 
-/** `name` is "first name(s) last name": the last word goes in "Nom". */
-async function register(page: Page, name: string, phone: string) {
+const API_URL = process.env.E2E_API_URL ?? 'http://localhost:4580';
+
+/**
+ * An address on a reserved domain: the API never sends to it and, in
+ * development, keeps the email for {@link emailedCode}.
+ */
+const addressFor = (phone: string) => `e2e-${phone}@cauri.test`;
+
+/** The code in the last email the API "sent" to this reserved address. */
+async function emailedCode(page: Page, to: string): Promise<string> {
+  let code = '';
+  await expect
+    .poll(async () => {
+      const response = await page.request.get(
+        `${API_URL}/api/v1/dev/emails/latest?to=${encodeURIComponent(to)}`,
+      );
+      if (!response.ok()) return '';
+      const { text } = (await response.json()) as { text: string };
+      code = /\b(\d{6})\b/.exec(text)?.[1] ?? '';
+      return code;
+    })
+    .toMatch(/^\d{6}$/);
+  return code;
+}
+
+/** The details of the sign-up form; `name` is "first name(s) last name". */
+async function fillSignUp(page: Page, name: string, phone: string) {
   const cut = name.lastIndexOf(' ');
   await page.getByLabel('Nom', { exact: true }).fill(name.slice(cut + 1));
   await page.getByLabel('Prénom(s)').fill(name.slice(0, cut));
   await page.getByLabel('Numéro de téléphone').fill(phone);
+  await page.getByLabel('Adresse e-mail').fill(addressFor(phone));
   await page.getByLabel('Mot de passe', { exact: true }).fill(PASSWORD);
   await page.getByLabel('Confirmer le mot de passe').fill(PASSWORD);
+}
+
+/** The whole sign-up: details, then the code emailed to the address. */
+async function register(page: Page, name: string, phone: string) {
+  await fillSignUp(page, name, phone);
+  await page.getByRole('button', { name: 'Continuer' }).click();
+  await enterCode(page, addressFor(phone));
+}
+
+async function enterCode(page: Page, to: string) {
+  await expect(page.getByLabel('Code reçu par e-mail')).toBeVisible();
+  await page.getByLabel('Code reçu par e-mail').fill(await emailedCode(page, to));
   await page.getByRole('button', { name: 'Créer mon compte' }).click();
 }
 
@@ -165,7 +203,7 @@ test('a tontine from creation to the first payout', async ({ browser }) => {
 
 test('the login page rejects a wrong password', async ({ page }) => {
   await page.goto('/connexion');
-  await page.getByLabel('Numéro de téléphone').fill(randomPhone());
+  await page.getByLabel('Numéro ou adresse e-mail').fill(randomPhone());
   const password = page.getByLabel('Mot de passe', { exact: true });
   await password.fill('not-the-password');
   // The eye button shows what was typed, then hides it again.
@@ -186,7 +224,9 @@ test('sign-up asks for the password twice', async ({ page }) => {
   await page.goto('/connexion?mode=inscription');
   await page.getByLabel('Nom', { exact: true }).fill('Test');
   await page.getByLabel('Prénom(s)').fill('Codjo Mahougnon');
-  await page.getByLabel('Numéro de téléphone').fill(randomPhone());
+  const phone = randomPhone();
+  await page.getByLabel('Numéro de téléphone').fill(phone);
+  await page.getByLabel('Adresse e-mail').fill(addressFor(phone));
   // Each condition turns green as soon as it is met.
   const rule = (name: string) => page.getByRole('listitem').filter({ hasText: name });
   // Nothing before typing.
@@ -201,7 +241,7 @@ test('sign-up asks for the password twice', async ({ page }) => {
   await expect(rule('Un chiffre')).toHaveClass(/text-ok/);
   await page.getByLabel('Confirmer le mot de passe').fill('autre-mot-de-passe');
   await expect(rule('Les mots de passe ne correspondent pas')).toHaveClass(/text-late/);
-  await page.getByRole('button', { name: 'Créer mon compte' }).click();
+  await page.getByRole('button', { name: 'Continuer' }).click();
   const popup = page.getByRole('dialog', { name: 'Quelques informations à corriger' });
   await expect(popup.getByRole('listitem')).toHaveText([
     /Confirmer le mot de passe\s*Les deux mots de passe ne correspondent pas/,
@@ -213,7 +253,25 @@ test('sign-up asks for the password twice', async ({ page }) => {
   await page.getByLabel('Confirmer le mot de passe').fill(PASSWORD);
   await expect(rule('Les mots de passe correspondent')).toHaveClass(/text-ok/);
   await page.screenshot({ path: 'test-results/inscription.png', fullPage: true });
+  await page.getByRole('button', { name: 'Continuer' }).click();
+
+  // Then the code sent to the address: a wrong one is refused, the right one opens the account.
+  await expect(page.getByText(`Un code vient d’être envoyé à ${addressFor(phone)}`)).toBeVisible();
+  await page.getByLabel('Code reçu par e-mail').fill('000000');
   await page.getByRole('button', { name: 'Créer mon compte' }).click();
+  const wrongCode = page.getByRole('dialog', { name: 'Quelques informations à corriger' });
+  await expect(wrongCode.getByText(/Ce code est incorrect ou a expiré/)).toBeVisible();
+  await wrongCode.getByRole('button', { name: 'Corriger' }).click();
+  await page.screenshot({ path: 'test-results/inscription-code.png' });
+  await enterCode(page, addressFor(phone));
+  await expect(page.getByRole('heading', { name: 'Bonjour, Codjo' })).toBeVisible();
+
+  // The account opens with the number or with the address.
+  await page.goto('/profil');
+  await page.getByRole('button', { name: 'Se déconnecter' }).click();
+  await page.getByLabel('Numéro ou adresse e-mail').fill(addressFor(phone).toUpperCase());
+  await page.getByLabel('Mot de passe', { exact: true }).fill(PASSWORD);
+  await page.getByRole('button', { name: 'Se connecter' }).click();
   await expect(page.getByRole('heading', { name: 'Bonjour, Codjo' })).toBeVisible();
 });
 
@@ -301,20 +359,22 @@ test('a forgotten password: the number, then the emailed code', async ({ page })
   await page.screenshot({ path: 'test-results/mot-de-passe-oublie.png' });
 });
 
-test('an email address is added from the profile, with the password', async ({ browser }) => {
+test('the email address is changed from the profile, with the password and a code', async ({
+  browser,
+}) => {
   const page = await newPage(browser);
+  const phone = randomPhone();
   await page.goto('/connexion?mode=inscription');
-  await register(page, 'Ama Courriel', randomPhone());
+  await register(page, 'Ama Courriel', phone);
   await expect(page.getByRole('heading', { name: 'Bonjour, Ama' })).toBeVisible();
   await page.goto('/profil');
-  await expect(
-    page.getByText('Ajoutez-en une pour pouvoir récupérer votre mot de passe.'),
-  ).toBeVisible();
+  await expect(page.getByText(addressFor(phone))).toBeVisible();
 
-  await page.getByRole('button', { name: 'Ajouter : adresse e-mail' }).click();
-  const dialog = page.getByRole('dialog', { name: 'Ajouter une adresse e-mail' });
+  await page.getByRole('button', { name: 'Modifier : adresse e-mail' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Modifier mon adresse e-mail' });
   // A wrong password stops before any email is sent.
-  await dialog.getByLabel('Adresse e-mail').fill('ama@exemple.bj');
+  const next = `nouvelle-${addressFor(phone)}`;
+  await dialog.getByLabel('Adresse e-mail').fill(next);
   await dialog.getByLabel('Mot de passe actuel').fill('Pas-le-bon1');
   await dialog.getByRole('button', { name: 'Recevoir un code' }).click();
   await expect(dialog.getByText('Mot de passe incorrect.').first()).toBeVisible();
@@ -322,6 +382,17 @@ test('an email address is added from the profile, with the password', async ({ b
   await dialog.getByRole('button', { name: 'Recevoir un code' }).click();
   await expect(dialog.getByText(/Entrez une adresse e-mail valide/)).toBeVisible();
   await page.screenshot({ path: 'test-results/adresse-email.png' });
+
+  // The right password: the dialog stays open on the code step.
+  await dialog.getByLabel('Adresse e-mail').fill(next);
+  await dialog.getByLabel('Mot de passe actuel').fill(PASSWORD);
+  await dialog.getByRole('button', { name: 'Recevoir un code' }).click();
+  await expect(dialog.getByLabel('Code reçu par e-mail')).toBeVisible();
+  await dialog.getByLabel('Code reçu par e-mail').fill(await emailedCode(page, next));
+  await dialog.getByRole('button', { name: 'Confirmer l’adresse' }).click();
+  await expectToast(page, 'Adresse e-mail confirmée');
+  await expect(dialog).toBeHidden();
+  await expect(page.getByText(next, { exact: true }).first()).toBeVisible();
 });
 
 test('an account is deleted from the profile', async ({ browser }) => {
@@ -345,10 +416,10 @@ test('an account is deleted from the profile', async ({ browser }) => {
   await expectToast(page, 'Votre compte a été supprimé.');
 
   // The account is gone: its number and password no longer sign in.
-  await page.getByLabel('Numéro de téléphone').fill(phone);
+  await page.getByLabel('Numéro ou adresse e-mail').fill(phone);
   await page.getByLabel('Mot de passe', { exact: true }).fill(PASSWORD);
   await page.getByRole('button', { name: 'Se connecter' }).click();
   await expect(
-    page.getByText('Numéro de téléphone ou mot de passe incorrect.').first(),
+    page.getByText('Numéro, adresse e-mail ou mot de passe incorrect.').first(),
   ).toBeVisible();
 });

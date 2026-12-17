@@ -140,3 +140,9 @@ export const CalendarIcon = icon(
     <path d="M3.5 10h17M8 3v4M16 3v4" />
   </>,
 );
+export const MailIcon = icon(
+  <>
+    <rect x="3" y="5" width="18" height="14" rx="2" />
+    <path d="M3 7l9 6 9-6" />
+  </>,
+);

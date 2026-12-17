@@ -14,6 +14,7 @@ import {
   passwordResetBodySchema,
   passwordResetRequestBodySchema,
   registerBodySchema,
+  type ApiErrorCode,
   updateMeBodySchema,
   userSchema,
 } from '@cauri/contracts';
@@ -37,17 +38,36 @@ function wrongCurrentPassword(state: ActionState): ActionState {
   };
 }
 
+/** API errors that are about one field: the message goes under that field too. */
+const ERROR_FIELDS: Partial<Record<ApiErrorCode, string>> = {
+  PHONE_ALREADY_REGISTERED: 'phone',
+  EMAIL_ALREADY_USED: 'email',
+  EMAIL_CODE_INVALID: 'code',
+};
+
+function pointAtField(state: ActionState): ActionState {
+  for (const [code, field] of Object.entries(ERROR_FIELDS)) {
+    const message = errorMessageFr(code);
+    if (state.error === message) {
+      return { ...state, fields: { ...state.fields, [field]: message } };
+    }
+  }
+  return state;
+}
+
 export async function login(_state: ActionState, form: FormData): Promise<ActionState> {
-  const input = parseForm(loginBodySchema, {
-    phone: formText(form, 'phone'),
+  const body = {
+    identifier: formText(form, 'identifier').trim(),
     password: formText(form, 'password'),
     clientType: 'WEB',
-  });
+  } as const;
+  // Checked here for a clear message; the API reads the identifier as typed.
+  const input = parseForm(loginBodySchema, body);
   if (!input.ok) return input.state;
   return attempt(async () => {
     const { tokens } = await api('/auth/login', {
       method: 'POST',
-      body: input.data,
+      body,
       schema: authResponseSchema,
       auth: false,
     });
@@ -56,32 +76,55 @@ export async function login(_state: ActionState, form: FormData): Promise<Action
   });
 }
 
+/**
+ * Sign-up in two steps from the same form: "Continuer" (step=code) checks the
+ * details and emails a code; "Créer mon compte" (step=create) sends the code
+ * with the details, still in the form, and opens the session.
+ */
 export async function register(_state: ActionState, form: FormData): Promise<ActionState> {
-  const input = parseForm(registerBodySchema, {
+  const details = parseForm(registerBodySchema.omit({ code: true }), {
     phone: formText(form, 'phone'),
+    email: formText(form, 'email'),
     password: formText(form, 'password'),
     firstName: formText(form, 'firstName'),
     lastName: formText(form, 'lastName'),
     clientType: 'WEB',
   });
-  if (!input.ok) return input.state;
-  if (formText(form, 'confirmPassword') !== input.data.password) {
+  if (!details.ok) return details.state;
+  if (formText(form, 'confirmPassword') !== details.data.password) {
     return {
       error: 'Vérifiez les champs signalés.',
       fields: { confirmPassword: 'Les deux mots de passe ne correspondent pas.' },
     };
   }
-  return attempt(async () => {
-    const { tokens, user } = await api('/auth/register', {
-      method: 'POST',
-      body: input.data,
-      schema: authResponseSchema,
-      auth: false,
-    });
-    await saveSession(tokens);
-    await flash(`Bienvenue, ${user.firstName} !`);
-    redirect(safeNextPath(formText(form, 'suivant')));
-  });
+  const { phone, email, firstName } = details.data;
+  if (formText(form, 'step') !== 'create') {
+    return pointAtField(
+      await attempt(async () => {
+        await api('/auth/register/code', {
+          method: 'POST',
+          body: { phone, email, firstName },
+          auth: false,
+        });
+        return { ok: true };
+      }),
+    );
+  }
+  const input = parseForm(registerBodySchema, { ...details.data, code: formText(form, 'code') });
+  if (!input.ok) return input.state;
+  return pointAtField(
+    await attempt(async () => {
+      const { tokens, user } = await api('/auth/register', {
+        method: 'POST',
+        body: input.data,
+        schema: authResponseSchema,
+        auth: false,
+      });
+      await saveSession(tokens);
+      await flash(`Bienvenue, ${user.firstName} !`);
+      redirect(safeNextPath(formText(form, 'suivant')));
+    }),
+  );
 }
 
 export async function logout(): Promise<void> {

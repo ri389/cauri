@@ -11,6 +11,7 @@ import {
   passwordResetRequestBodySchema,
   refreshBodySchema,
   registerBodySchema,
+  signupCodeBodySchema,
   tokenPairSchema,
   updateMeBodySchema,
   userSchema,
@@ -29,14 +30,33 @@ export const authRoutes: FastifyPluginCallbackZod<AppContext> = (app, ctx, done)
   const meta = (userAgent: string | undefined) => ({ userAgent });
 
   app.post(
+    '/auth/register/code',
+    {
+      config: { rateLimit },
+      schema: {
+        tags: ['Auth'],
+        summary: 'Sign-up, step 1: send a code to the email address',
+        description:
+          'Checks that the phone number and the address are free, then emails a 6-digit code (15 minutes, at most 3 per address and hour).',
+        body: signupCodeBodySchema,
+        response: { 202: z.undefined(), ...errorResponses(400, 409, 429, 503) },
+      },
+    },
+    async (request, reply) => {
+      await auth.requestSignupCode(request.body);
+      return reply.status(202).send();
+    },
+  );
+
+  app.post(
     '/auth/register',
     {
       config: { rateLimit },
       schema: {
         tags: ['Auth'],
-        summary: 'Create an account and open a session',
+        summary: 'Sign-up, step 2: create the account with the emailed code, and open a session',
         body: registerBodySchema,
-        response: { 201: authResponseSchema, ...errorResponses(400, 409, 429) },
+        response: { 201: authResponseSchema, ...errorResponses(400, 409, 422, 429) },
       },
     },
     async (request, reply) => {
@@ -51,7 +71,7 @@ export const authRoutes: FastifyPluginCallbackZod<AppContext> = (app, ctx, done)
       config: { rateLimit },
       schema: {
         tags: ['Auth'],
-        summary: 'Sign in with a phone number and a password',
+        summary: 'Sign in with a phone number or an email address, and a password',
         body: loginBodySchema,
         response: { 200: authResponseSchema, ...errorResponses(400, 401, 429) },
       },

@@ -80,7 +80,7 @@ export const errorMessagesFr: Readonly<Record<ApiErrorCode, string>> = {
   FORBIDDEN: 'Vous n’avez pas le droit d’effectuer cette action.',
   VALIDATION_FAILED: 'Certaines informations sont invalides.',
   UNAUTHENTICATED: 'Veuillez vous connecter.',
-  INVALID_CREDENTIALS: 'Numéro de téléphone ou mot de passe incorrect.',
+  INVALID_CREDENTIALS: 'Numéro, adresse e-mail ou mot de passe incorrect.',
   TOKEN_EXPIRED: 'Votre session a expiré. Veuillez vous reconnecter.',
   INVALID_TOKEN: 'Votre session n’est pas valide. Veuillez vous reconnecter.',
   SESSION_REVOKED: 'Votre session a été fermée. Veuillez vous reconnecter.',

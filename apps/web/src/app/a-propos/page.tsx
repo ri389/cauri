@@ -108,8 +108,9 @@ const FAQ: readonly { question: string; answer: ReactNode }[] = [
       <p>
         Sur la page de connexion, appuyez sur « Mot de passe oublié ? ». Vous recevez un code à 6
         chiffres par e-mail, valable 15 minutes, qui permet de choisir un nouveau mot de passe. Vos
-        autres appareils sont alors déconnectés. Le code part à l’adresse e-mail confirmée de votre
-        profil : ajoutez-en une dès maintenant, sinon le mot de passe ne pourra pas être récupéré.
+        autres appareils sont alors déconnectés. Le code part à l’adresse e-mail de votre compte,
+        confirmée à l’inscription. Compte plus ancien sans adresse ? Ajoutez-en une depuis votre
+        profil, sinon le mot de passe ne pourra pas être récupéré.
       </p>
     ),
   },
@@ -228,10 +229,14 @@ export default function AboutPage() {
 
         <SubTitle>Ce que nous enregistrons</SubTitle>
         <ul>
-          <li>Votre nom, vos prénoms et votre numéro de téléphone, qui sert à vous connecter.</li>
           <li>
-            Votre adresse e-mail, si vous en ajoutez une. Elle ne sert qu’à vous envoyer les codes
-            de sécurité (mot de passe oublié, confirmation de l’adresse), et vous seul la voyez.
+            Votre nom, vos prénoms et votre numéro de téléphone, sur lequel les membres de vos
+            tontines vous paient.
+          </li>
+          <li>
+            Votre adresse e-mail. Avec votre numéro, elle sert à vous connecter, et à vous envoyer
+            les codes de sécurité (inscription, mot de passe oublié, changement d’adresse). Vous
+            seul la voyez.
           </li>
           <li>
             Votre mot de passe, sous une forme chiffrée qui ne permet pas de le retrouver : personne

@@ -301,3 +301,14 @@ Les entrées ne sont jamais réécrites : si une décision change, une nouvelle 
   - Seule la personne voit son adresse : la liste des membres ne la montre pas.
 - **Envoi** : port `Mailer`. `BrevoMailer` appelle l'API transactionnelle de Brevo (`BREVO_API_KEY`, `MAIL_FROM_EMAIL`, `MAIL_FROM_NAME`). Sans clé, `LogMailer` écrit l'e-mail dans le journal (le code n'apparaît qu'en développement). La clé reste dans `.env`, jamais dans le dépôt.
 - **Limite assumée** : un expéditeur en `@gmail.com` envoyé par Brevo peut tomber dans les courriers indésirables. En production, utiliser une adresse sur un domaine à soi, authentifié dans Brevo (SPF, DKIM, DMARC).
+
+## D-037 — Inscription avec e-mail confirmé, connexion par numéro ou e-mail
+
+- **Contexte** : l'adresse e-mail était facultative (D-036) ; sans elle, un mot de passe oublié ne peut pas être récupéré. Le numéro reste indispensable : les membres paient l'organisateur par Mobile Money sur ce numéro.
+- **Décision** : l'inscription demande le numéro **et** l'adresse e-mail, confirmée par un code avant que le compte n'existe.
+  - `POST /auth/register/code` (numéro, adresse, prénom) vérifie que le numéro et l'adresse sont libres (`409`), puis envoie un code à 6 chiffres. Les codes sont dans `signup_codes`, sans compte : hachés, 15 minutes, 5 essais, dernier code seul valable, 3 par adresse et par heure.
+  - `POST /auth/register` reçoit les informations et le code ; le compte est créé avec l'adresse déjà confirmée, dans la même transaction que la consommation du code. Aucun compte à l'adresse non confirmée.
+  - Côté web, un seul formulaire en deux étapes : les informations restent dans le formulaire (masquées) pendant la saisie du code, puis repartent avec lui.
+  - `POST /auth/login` prend un `identifier` : avec un « @ » c'est une adresse (comparée en minuscules), sinon un numéro. Les échecs comptent par compte, quel que soit l'identifiant tapé ; le message d'erreur ne dit pas lequel était faux.
+  - Les comptes créés avant gardent leur connexion par numéro ; ils peuvent ajouter une adresse depuis le profil.
+- **Adresses réservées** : l'API n'envoie jamais aux domaines réservés (`.test`, `.example`, `.invalid`, `.localhost`, `example.com/net/org`). En développement seulement, ces e-mails sont gardés en mémoire et lisibles par `GET /api/v1/dev/emails/latest?to=…`, ce qui permet aux tests de bout en bout de lire un code sans vraie boîte aux lettres ni envoi par Brevo.

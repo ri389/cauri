@@ -38,6 +38,7 @@ import {
   EyeIcon,
   EyeOffIcon,
   LockIcon,
+  MailIcon,
   PencilIcon,
   TrashIcon,
 } from './icons';
@@ -481,6 +482,15 @@ export function AuthForm({
   action: FormAction;
   next: string;
 }) {
+  return mode === 'login' ? (
+    <LoginForm action={action} next={next} />
+  ) : (
+    <RegisterForm action={action} next={next} />
+  );
+}
+
+/** Sign-in with the phone number or the email address: Cauri tells which. */
+function LoginForm({ action, next }: { action: FormAction; next: string }) {
   const form = useActionForm(action);
   const { state } = form;
   const fields = state.fields ?? {};
@@ -488,7 +498,67 @@ export function AuthForm({
     <Form form={form} className="flex flex-col gap-4" noValidate>
       <FormError message={state.error} />
       <input type="hidden" name="suivant" value={next} />
-      {mode === 'register' && (
+      <TextField
+        label="Numéro ou adresse e-mail"
+        name="identifier"
+        type="text"
+        inputMode="email"
+        autoComplete="username"
+        autoCapitalize="none"
+        autoCorrect="off"
+        spellCheck={false}
+        placeholder="Ex. : 01 97 00 00 01"
+        error={fields.identifier}
+        required
+      />
+      <div className="flex flex-col gap-1.5">
+        <TextField
+          label="Mot de passe"
+          name="password"
+          type="password"
+          autoComplete="current-password"
+          error={fields.password}
+          required
+        />
+        <Link
+          href="/mot-de-passe-oublie"
+          className="inline-flex min-h-11 items-center self-end text-sm font-semibold"
+        >
+          Mot de passe oublié ?
+        </Link>
+      </div>
+      <SubmitButton pendingLabel="Connexion…">Se connecter</SubmitButton>
+    </Form>
+  );
+}
+
+/**
+ * Sign-up in two steps, in one form: the details (with the email address),
+ * then the code sent to that address. The details stay in the form, hidden,
+ * so the second step sends everything again with the code.
+ */
+function RegisterForm({ action, next }: { action: FormAction; next: string }) {
+  const form = useActionForm(action);
+  const { state } = form;
+  const fields = state.fields ?? {};
+  const [step, setStep] = useState<'details' | 'code'>('details');
+  const [email, setEmail] = useState('');
+
+  // Each new answer of the action moves between the steps (set during render,
+  // as React recommends for state that follows another value).
+  const [answered, setAnswered] = useState(state);
+  if (answered !== state) {
+    setAnswered(state);
+    // The code went out: ask for it. An error about the details: show them again.
+    if (state.ok) setStep('code');
+    else if (Object.keys(state.fields ?? {}).some((field) => field !== 'code')) setStep('details');
+  }
+
+  return (
+    <Form form={form} className="flex flex-col gap-4" noValidate>
+      <FormError message={state.error} />
+      <input type="hidden" name="suivant" value={next} />
+      <div className={step === 'details' ? 'flex flex-col gap-4' : 'hidden'}>
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <TextField
             label="Nom"
@@ -507,45 +577,78 @@ export function AuthForm({
             required
           />
         </div>
-      )}
-      <TextField
-        label="Numéro de téléphone"
-        name="phone"
-        type="tel"
-        inputMode="tel"
-        autoComplete="tel"
-        placeholder="01 97 00 00 01"
-        error={fields.phone}
-        required
-      />
-      {mode === 'login' ? (
-        <div className="flex flex-col gap-1.5">
-          <TextField
-            label="Mot de passe"
-            name="password"
-            type="password"
-            autoComplete="current-password"
-            error={fields.password}
-            required
-          />
-          <Link
-            href="/mot-de-passe-oublie"
-            className="inline-flex min-h-11 items-center self-end text-sm font-semibold"
-          >
-            Mot de passe oublié ?
-          </Link>
-        </div>
-      ) : (
+        <TextField
+          label="Numéro de téléphone"
+          name="phone"
+          type="tel"
+          inputMode="tel"
+          autoComplete="tel"
+          placeholder="01 97 00 00 01"
+          hint="Les membres de vos tontines vous paient sur ce numéro."
+          error={fields.phone}
+          required
+        />
+        <TextField
+          label="Adresse e-mail"
+          name="email"
+          type="email"
+          inputMode="email"
+          autoComplete="email"
+          placeholder="awa@exemple.com"
+          value={email}
+          onChange={(event) => {
+            setEmail(event.target.value);
+          }}
+          hint="Nous y enverrons un code pour la confirmer."
+          error={fields.email}
+          required
+        />
         <NewPasswordFields
           name="password"
           label="Mot de passe"
           confirmLabel="Confirmer le mot de passe"
           fields={fields}
         />
+        <SubmitButton name="step" value="code" pendingLabel="Envoi du code…">
+          Continuer
+        </SubmitButton>
+      </div>
+      {step === 'code' && (
+        <div className="flex flex-col gap-4">
+          <div className="flex items-start gap-3 rounded-xl border border-solid border-brand-line bg-brand-soft px-4 py-3.5">
+            <span className="flex size-10 flex-none items-center justify-center rounded-full bg-white text-brand">
+              <MailIcon size={20} />
+            </span>
+            <p className="m-0 text-[15px] text-ink-soft">
+              Un code vient d’être envoyé à{' '}
+              <strong className="text-ink [overflow-wrap:anywhere]">
+                {email.trim().toLowerCase()}
+              </strong>
+              . Pensez à regarder dans les courriers indésirables.
+            </p>
+          </div>
+          <PinInput
+            label="Code reçu par e-mail"
+            name="code"
+            length={RESET_CODE_LENGTH}
+            hint="Il expire au bout de 15 minutes."
+            error={fields.code}
+            autoFocus
+          />
+          <SubmitButton name="step" value="create" pendingLabel="Création du compte…">
+            Créer mon compte
+          </SubmitButton>
+          <button
+            type="button"
+            className="btn min-h-11 bg-transparent px-3 text-[15px] text-brand hover:bg-brand-soft"
+            onClick={() => {
+              setStep('details');
+            }}
+          >
+            Modifier mes informations ou renvoyer un code
+          </button>
+        </div>
       )}
-      <SubmitButton pendingLabel={mode === 'login' ? 'Connexion…' : 'Création du compte…'}>
-        {mode === 'login' ? 'Se connecter' : 'Créer mon compte'}
-      </SubmitButton>
     </Form>
   );
 }
@@ -1333,8 +1436,9 @@ function EmailSteps({
       {(fields) => (
         <>
           <p className="m-0 text-ink-soft">
-            Un code vient d’être envoyé à <strong className="break-all text-ink">{sentTo}</strong>.
-            Pensez à regarder dans les courriers indésirables.
+            Un code vient d’être envoyé à{' '}
+            <strong className="text-ink [overflow-wrap:anywhere]">{sentTo}</strong>. Pensez à
+            regarder dans les courriers indésirables.
           </p>
           <CodeField error={fields.code} />
           <SubmitButton pendingLabel="Confirmation…">Confirmer l’adresse</SubmitButton>

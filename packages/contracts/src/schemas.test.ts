@@ -31,16 +31,20 @@ const validTontine = {
 };
 
 describe('registerBodySchema', () => {
-  it('normalizes phone and name, defaults the client type', () => {
+  it('normalizes phone, address and name, defaults the client type', () => {
     expect(
       registerBodySchema.parse({
         phone: '01 97 00 00 00',
+        email: ' Akossiwa@Exemple.BJ ',
+        code: ' 012345 ',
         password: 'Motdepasse1',
         firstName: '  Akossiwa   Ayélé ',
         lastName: ' Dossou',
       }),
     ).toEqual({
       phone: '+2290197000000',
+      email: 'akossiwa@exemple.bj',
+      code: '012345',
       password: 'Motdepasse1',
       firstName: 'Akossiwa Ayélé',
       lastName: 'Dossou',
@@ -56,7 +60,9 @@ describe('registerBodySchema', () => {
     });
     expect(result.success).toBe(false);
     const paths = result.error?.issues.map((issue) => issue.path.join('.'));
-    expect(paths).toEqual(expect.arrayContaining(['phone', 'password', 'firstName', 'lastName']));
+    expect(paths).toEqual(
+      expect.arrayContaining(['phone', 'email', 'code', 'password', 'firstName', 'lastName']),
+    );
   });
 
   it('requires 8 characters with an uppercase, a lowercase letter and a digit', () => {
@@ -82,8 +88,22 @@ describe('registerBodySchema', () => {
   });
 
   it('accepts any non-empty password at login', () => {
-    expect(loginBodySchema.safeParse({ phone: '0197000000', password: 'x' }).success).toBe(true);
-    expect(loginBodySchema.safeParse({ phone: '0197000000', password: '' }).success).toBe(false);
+    expect(loginBodySchema.safeParse({ identifier: '0197000000', password: 'x' }).success).toBe(
+      true,
+    );
+    expect(loginBodySchema.safeParse({ identifier: '0197000000', password: '' }).success).toBe(
+      false,
+    );
+  });
+
+  it('signs in with a phone number or an email address', () => {
+    const identifier = (value: string) =>
+      loginBodySchema.parse({ identifier: value, password: 'x' }).identifier;
+    expect(identifier(' 01 97 00 00 00 ')).toEqual({ kind: 'phone', value: '+2290197000000' });
+    expect(identifier(' Awa@Exemple.BJ ')).toEqual({ kind: 'email', value: 'awa@exemple.bj' });
+    for (const value of ['', '12', 'awa@', 'awa exemple.bj']) {
+      expect(loginBodySchema.safeParse({ identifier: value, password: 'x' }).success).toBe(false);
+    }
   });
 });
 

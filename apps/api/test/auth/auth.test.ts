@@ -22,26 +22,35 @@ function advance(ms: number) {
   clock.set(new Date(clock.now().getTime() + ms));
 }
 
+/** Both sign-up steps: the code is read from the email, unless `code` is given. */
 async function register(overrides: Record<string, unknown> = {}) {
   const phone = uniquePhone();
+  const body = {
+    phone,
+    email: `${phone.slice(1)}@cauri.test`,
+    password: PASSWORD,
+    firstName: 'Akossiwa',
+    lastName: 'Dossou',
+    ...overrides,
+  };
+  const codeResponse = await ctx.app.inject({
+    method: 'POST',
+    url: '/api/v1/auth/register/code',
+    payload: { phone: body.phone, email: body.email, firstName: body.firstName },
+  });
+  const code = ctx.mailer.lastCode(body.email.trim().toLowerCase()) ?? '000000';
   const response = await ctx.app.inject({
     method: 'POST',
     url: '/api/v1/auth/register',
-    payload: {
-      phone,
-      password: PASSWORD,
-      firstName: 'Akossiwa',
-      lastName: 'Dossou',
-      ...overrides,
-    },
+    payload: { code, ...body },
   });
-  return { phone, response };
+  return { phone, email: body.email, codeResponse, response };
 }
 
 async function registered(overrides: Record<string, unknown> = {}) {
-  const { phone, response } = await register(overrides);
+  const { phone, email, response } = await register(overrides);
   expect(response.statusCode).toBe(201);
-  return { phone, ...authResponseSchema.parse(response.json()) };
+  return { phone, email, ...authResponseSchema.parse(response.json()) };
 }
 
 const me = (accessToken: string) =>
@@ -58,7 +67,7 @@ const login = (phone: string, password = PASSWORD, extra: Record<string, unknown
   ctx.app.inject({
     method: 'POST',
     url: '/api/v1/auth/login',
-    payload: { phone, password, ...extra },
+    payload: { identifier: phone, password, ...extra },
   });
 
 describe('registration', () => {
@@ -98,9 +107,10 @@ describe('registration', () => {
   it('refuses a phone number already registered, whatever its format', async () => {
     const { phone } = await registered();
     // Same number, written in national format: "+2290197..." → "0197...".
-    const { response } = await register({ phone: phone.slice(4) });
-    expect(response.statusCode).toBe(409);
-    expect(response.json()).toMatchObject({ code: 'PHONE_ALREADY_REGISTERED' });
+    // Said at the first step, before any code is sent.
+    const { codeResponse } = await register({ phone: phone.slice(4) });
+    expect(codeResponse.statusCode).toBe(409);
+    expect(codeResponse.json()).toMatchObject({ code: 'PHONE_ALREADY_REGISTERED' });
   });
 
   it('reports invalid fields', async () => {
@@ -109,6 +119,97 @@ describe('registration', () => {
     const paths = response.json<{ errors: { path: string }[] }>().errors.map((e) => e.path);
     // A weak password breaks several rules, each reported on the same field.
     expect([...new Set(paths)].sort()).toEqual(['body.lastName', 'body.password', 'body.phone']);
+  });
+
+  it('emails a code, then creates the account with its address confirmed', async () => {
+    const phone = uniquePhone();
+    const email = `${phone.slice(1)}@cauri.test`;
+    const { response } = await register({ phone, email: ` ${email.toUpperCase()} ` });
+    expect(response.statusCode).toBe(201);
+    const sent = ctx.mailer.sent.at(-1);
+    expect(sent?.to).toBe(email);
+    expect(sent?.subject).toContain('créer votre compte');
+    expect(authResponseSchema.parse(response.json()).user.email).toBe(email);
+    const stored = await ctx.prisma.user.findUniqueOrThrow({ where: { phone } });
+    expect(stored.emailVerifiedAt).not.toBeNull();
+  });
+
+  it('refuses an address already used, at the first step', async () => {
+    const { email } = await registered();
+    const { codeResponse, response } = await register({ email });
+    expect(codeResponse.statusCode).toBe(409);
+    expect(codeResponse.json()).toMatchObject({ code: 'EMAIL_ALREADY_USED' });
+    expect(response.statusCode).toBe(422);
+  });
+
+  it('creates nothing with a wrong code, and stops after 5 wrong codes', async () => {
+    const phone = uniquePhone();
+    const email = `${phone.slice(1)}@cauri.test`;
+    const body = { phone, email, password: PASSWORD, firstName: 'Ayi', lastName: 'Kpodo' };
+    await ctx.app.inject({
+      method: 'POST',
+      url: '/api/v1/auth/register/code',
+      payload: { phone, email, firstName: 'Ayi' },
+    });
+    const code = ctx.mailer.lastCode(email) ?? '';
+    const wrong = String((Number(code) + 1) % 1_000_000).padStart(6, '0');
+    const attempt = (value: string) =>
+      ctx.app.inject({
+        method: 'POST',
+        url: '/api/v1/auth/register',
+        payload: { ...body, code: value },
+      });
+    for (let index = 0; index < 5; index++) {
+      const response = await attempt(wrong);
+      expect(response.statusCode).toBe(422);
+      expect(response.json()).toMatchObject({ code: 'EMAIL_CODE_INVALID' });
+    }
+    expect(await ctx.prisma.user.count({ where: { phone } })).toBe(0);
+    // Even the right code no longer works: a new one must be asked for.
+    expect((await attempt(code)).statusCode).toBe(422);
+  });
+
+  it('accepts a code only for the address it was sent to, and before it expires', async () => {
+    const first = await register({});
+    expect(first.response.statusCode).toBe(201);
+    const phone = uniquePhone();
+    const email = `${phone.slice(1)}@cauri.test`;
+    await ctx.app.inject({
+      method: 'POST',
+      url: '/api/v1/auth/register/code',
+      payload: { phone, email, firstName: 'Ayi' },
+    });
+    const code = ctx.mailer.lastCode(email) ?? '';
+    const other = `autre-${email}`;
+    const body = { phone, password: PASSWORD, firstName: 'Ayi', lastName: 'Kpodo', code };
+    const elsewhere = await ctx.app.inject({
+      method: 'POST',
+      url: '/api/v1/auth/register',
+      payload: { ...body, email: other },
+    });
+    expect(elsewhere.statusCode).toBe(422);
+    advance(16 * MINUTE);
+    const late = await ctx.app.inject({
+      method: 'POST',
+      url: '/api/v1/auth/register',
+      payload: { ...body, email },
+    });
+    expect(late.statusCode).toBe(422);
+  });
+
+  it('sends at most 3 codes per address and hour', async () => {
+    const phone = uniquePhone();
+    const email = `${phone.slice(1)}@cauri.test`;
+    const ask = () =>
+      ctx.app.inject({
+        method: 'POST',
+        url: '/api/v1/auth/register/code',
+        payload: { phone, email, firstName: 'Ayi' },
+      });
+    for (let index = 0; index < 3; index++) expect((await ask()).statusCode).toBe(202);
+    const fourth = await ask();
+    expect(fourth.statusCode).toBe(429);
+    expect(fourth.json()).toMatchObject({ code: 'RATE_LIMITED' });
   });
 
   it('refuses a password without an uppercase letter, a lowercase letter and a digit', async () => {
@@ -127,6 +228,33 @@ describe('login', () => {
     const response = await login(phone);
     expect(response.statusCode).toBe(200);
     expect(authResponseSchema.parse(response.json()).user.id).toBe(user.id);
+  });
+
+  it('signs in with the email address too, whatever its case', async () => {
+    const { email, user } = await registered();
+    const response = await login(` ${email.toUpperCase()} `);
+    expect(response.statusCode).toBe(200);
+    expect(authResponseSchema.parse(response.json()).user.id).toBe(user.id);
+    const unknown = await login(`inconnu-${email}`);
+    expect(unknown.statusCode).toBe(401);
+    expect(unknown.json()).toMatchObject({ code: 'INVALID_CREDENTIALS' });
+  });
+
+  it('refuses what is neither a phone number nor an email address', async () => {
+    for (const identifier of ['123', 'awa@', 'pas un numéro']) {
+      expect((await login(identifier)).statusCode).toBe(400);
+    }
+  });
+
+  it('counts failures per account, whether the number or the address is typed', async () => {
+    const { phone, email } = await registered();
+    for (let attempt = 0; attempt < 5; attempt++) {
+      const identifier = attempt % 2 === 0 ? phone : email;
+      expect((await login(identifier, 'mauvais-mot-de-passe')).statusCode).toBe(401);
+    }
+    expect((await login(email)).statusCode).toBe(429);
+    expect((await login(phone)).statusCode).toBe(429);
+    advance(16 * MINUTE);
   });
 
   it('gives the same answer for a wrong password and an unknown phone', async () => {
@@ -359,7 +487,7 @@ describe('per-IP rate limit', () => {
         limited.app.inject({
           method: 'POST',
           url: '/api/v1/auth/login',
-          payload: { phone: uniquePhone(), password: 'x' },
+          payload: { identifier: uniquePhone(), password: 'x' },
         });
       expect((await attempt()).statusCode).toBe(401);
       expect((await attempt()).statusCode).toBe(401);

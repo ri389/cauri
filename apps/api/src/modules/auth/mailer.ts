@@ -84,3 +84,47 @@ export class BrevoMailer implements Mailer {
     }
   }
 }
+
+/**
+ * Domains that can never receive email (RFC 2606 and RFC 6761): tests and
+ * demos use them, and they must not cost a send or hurt the sender's reputation.
+ */
+const RESERVED_DOMAIN = /(^|\.)(test|example|invalid|localhost)$|^example\.(com|net|org)$/;
+
+export function isReservedAddress(address: string): boolean {
+  const domain = address.slice(address.lastIndexOf('@') + 1).toLowerCase();
+  return RESERVED_DOMAIN.test(domain);
+}
+
+/** The last emails to reserved addresses, kept in memory in development only. */
+export class DevOutbox {
+  private readonly emails: Email[] = [];
+
+  constructor(private readonly capacity = 100) {}
+
+  add(email: Email): void {
+    this.emails.push(email);
+    if (this.emails.length > this.capacity) this.emails.shift();
+  }
+
+  latest(to: string): Email | undefined {
+    const address = to.toLowerCase();
+    return this.emails.findLast((email) => email.to.toLowerCase() === address);
+  }
+}
+
+/** Sends through `inner`, except to reserved addresses, which go to the outbox (if any). */
+export class ReservedAddressMailer implements Mailer {
+  constructor(
+    private readonly inner: Mailer,
+    private readonly outbox?: DevOutbox,
+  ) {}
+
+  send(email: Email): Promise<void> {
+    if (isReservedAddress(email.to)) {
+      this.outbox?.add(email);
+      return Promise.resolve();
+    }
+    return this.inner.send(email);
+  }
+}

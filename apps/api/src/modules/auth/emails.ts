@@ -220,6 +220,46 @@ export function passwordResetEmail(input: {
   };
 }
 
+/** The code that finishes a sign-up: the account is created once it is typed. */
+export function signupEmail(input: {
+  firstName: string;
+  code: string;
+  validMinutes: number;
+  appUrl: string;
+}): EmailContent {
+  const validity = `Valable ${input.validMinutes} minutes`;
+  return {
+    subject: `${input.code} est votre code pour créer votre compte Cauri`,
+    text: [
+      greeting(input.firstName),
+      `Bienvenue sur Cauri ! Pour terminer la création de votre compte, saisissez ce code sur la page d’inscription : ${input.code}`,
+      `${validity}.`,
+      NEVER_SHARE_TEXT,
+      'Vous n’êtes pas à l’origine de cette inscription ? Ignorez cet e-mail : aucun compte ne sera créé.',
+      `Cauri · ${TAGLINE}`,
+    ].join('\n\n'),
+    html: layout({
+      preheader: `Votre code ${input.code} est valable ${input.validMinutes} minutes.`,
+      eyebrow: 'Création de compte',
+      title: 'Bienvenue sur Cauri',
+      body: [
+        paragraph(escapeHtml(greeting(input.firstName))),
+        paragraph(
+          'Plus qu’une étape : pour confirmer votre adresse e-mail et créer votre compte, saisissez ce code sur la page d’inscription restée ouverte :',
+        ),
+        codeBox(input.code, validity),
+        paragraph(
+          'Avec Cauri, chaque cotisation et chaque versement de vos tontines est enregistré : tout le monde voit la même chose.',
+        ),
+        warning(NEVER_SHARE),
+      ].join(''),
+      reason:
+        'Vous n’êtes pas à l’origine de cette inscription ? Ignorez cet e-mail : aucun compte ne sera créé.',
+      appUrl: input.appUrl,
+    }),
+  };
+}
+
 /** The code that proves the person reads the address they give. */
 export function emailConfirmationEmail(input: {
   firstName: string | null;
