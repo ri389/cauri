@@ -1,7 +1,9 @@
 import {
   authResponseSchema,
+  changeEmailBodySchema,
   changePasswordBodySchema,
   changePhoneBodySchema,
+  confirmEmailBodySchema,
   deleteAccountBodySchema,
   loginBodySchema,
   logoutBodySchema,
@@ -95,9 +97,9 @@ export const authRoutes: FastifyPluginCallbackZod<AppContext> = (app, ctx, done)
       config: { rateLimit },
       schema: {
         tags: ['Auth'],
-        summary: 'Send a password reset code by SMS',
+        summary: 'Send a password reset code to the email address of the account',
         description:
-          'Always answers 202, whether the number has an account or not. At most 3 codes per account per hour; a new code cancels the previous one.',
+          'The code goes to the confirmed email address of the account of this number. Always answers 202, whether the number has an account (with an address) or not. At most 3 codes per account per hour; a new code cancels the previous one.',
         body: passwordResetRequestBodySchema,
         response: { 202: z.undefined(), ...errorResponses(400, 429) },
       },
@@ -114,7 +116,7 @@ export const authRoutes: FastifyPluginCallbackZod<AppContext> = (app, ctx, done)
       config: { rateLimit },
       schema: {
         tags: ['Auth'],
-        summary: 'Set a new password with the SMS code, and sign in',
+        summary: 'Set a new password with the emailed code, and sign in',
         description:
           'The code lives 15 minutes and survives 5 wrong attempts. Every existing session is closed.',
         body: passwordResetBodySchema,
@@ -170,6 +172,44 @@ export const authRoutes: FastifyPluginCallbackZod<AppContext> = (app, ctx, done)
   );
 
   app.post(
+    '/me/email',
+    {
+      onRequest: authenticate,
+      config: { rateLimit },
+      schema: {
+        tags: ['Auth'],
+        summary: 'Send a code to a new email address (requires the password)',
+        description:
+          'The address is saved once confirmed with POST /me/email/confirm. At most 3 codes per hour.',
+        security: bearerSecurity,
+        body: changeEmailBodySchema,
+        response: { 202: z.undefined(), ...errorResponses(400, 401, 409, 422, 429, 503) },
+      },
+    },
+    async (request, reply) => {
+      await auth.requestEmailChange(currentAuth(request).userId, request.body);
+      return reply.status(202).send();
+    },
+  );
+
+  app.post(
+    '/me/email/confirm',
+    {
+      onRequest: authenticate,
+      config: { rateLimit },
+      schema: {
+        tags: ['Auth'],
+        summary: 'Confirm the new email address with the code it received',
+        description: 'The code lives 15 minutes and survives 5 wrong attempts.',
+        security: bearerSecurity,
+        body: confirmEmailBodySchema,
+        response: { 200: userSchema, ...errorResponses(400, 401, 409, 422, 429) },
+      },
+    },
+    (request) => auth.confirmEmail(currentAuth(request).userId, request.body.code),
+  );
+
+  app.post(
     '/me/password',
     {
       onRequest: authenticate,
@@ -197,7 +237,7 @@ export const authRoutes: FastifyPluginCallbackZod<AppContext> = (app, ctx, done)
         tags: ['Auth'],
         summary: 'Delete the account (requires the password)',
         description:
-          'Erases names, phone, photo, password and sessions; the member appears as "Compte supprimé" in past tontines. Refused while the person belongs to a tontine in preparation or in progress.',
+          'Erases names, phone, email, photo, password and sessions; the member appears as "Compte supprimé" in past tontines. Refused while the person belongs to a tontine in preparation or in progress.',
         security: bearerSecurity,
         body: deleteAccountBodySchema,
         response: { 204: z.undefined(), ...errorResponses(400, 401, 409, 422, 429) },

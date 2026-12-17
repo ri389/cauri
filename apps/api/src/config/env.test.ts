@@ -17,7 +17,21 @@ describe('parseEnv', () => {
       DATABASE_URL: validEnv.DATABASE_URL,
       JWT_ACCESS_SECRET: validEnv.JWT_ACCESS_SECRET,
       AUTH_RATE_LIMIT_PER_MINUTE: 10,
+      MAIL_FROM_NAME: 'Cauri',
     });
+  });
+
+  it('requires a sender address with a Brevo key', () => {
+    expect(() => parseEnv({ ...validEnv, BREVO_API_KEY: 'xkeysib-test' })).toThrow(
+      /MAIL_FROM_EMAIL/,
+    );
+    expect(
+      parseEnv({ ...validEnv, BREVO_API_KEY: 'xkeysib-test', MAIL_FROM_EMAIL: 'noreply@cauri.bj' })
+        .MAIL_FROM_EMAIL,
+    ).toBe('noreply@cauri.bj');
+    expect(() => parseEnv({ ...validEnv, MAIL_FROM_EMAIL: 'not-an-address' })).toThrow(
+      /MAIL_FROM_EMAIL/,
+    );
   });
 
   it('coerces the port to a number', () => {

@@ -107,8 +107,9 @@ const FAQ: readonly { question: string; answer: ReactNode }[] = [
     answer: (
       <p>
         Sur la page de connexion, appuyez sur « Mot de passe oublié ? ». Vous recevez un code à 6
-        chiffres par SMS, valable 15 minutes, qui permet de choisir un nouveau mot de passe. Vos
-        autres appareils sont alors déconnectés.
+        chiffres par e-mail, valable 15 minutes, qui permet de choisir un nouveau mot de passe. Vos
+        autres appareils sont alors déconnectés. Le code part à l’adresse e-mail confirmée de votre
+        profil : ajoutez-en une dès maintenant, sinon le mot de passe ne pourra pas être récupéré.
       </p>
     ),
   },
@@ -229,6 +230,10 @@ export default function AboutPage() {
         <ul>
           <li>Votre nom, vos prénoms et votre numéro de téléphone, qui sert à vous connecter.</li>
           <li>
+            Votre adresse e-mail, si vous en ajoutez une. Elle ne sert qu’à vous envoyer les codes
+            de sécurité (mot de passe oublié, confirmation de l’adresse), et vous seul la voyez.
+          </li>
+          <li>
             Votre mot de passe, sous une forme chiffrée qui ne permet pas de le retrouver : personne
             ne peut le lire, pas même nous.
           </li>
@@ -249,6 +254,10 @@ export default function AboutPage() {
           </li>
           <li>Les personnes qui ne sont pas membres ne voient rien de la tontine.</li>
           <li>
+            Les e-mails sont envoyés par Brevo, notre prestataire d’envoi, qui ne reçoit que votre
+            adresse et le message.
+          </li>
+          <li>
             Vos données ne sont ni vendues, ni partagées avec des annonceurs. Cauri n’affiche pas de
             publicité et n’utilise aucun outil de suivi.
           </li>
@@ -263,10 +272,11 @@ export default function AboutPage() {
 
         <SubTitle>Conservation et suppression</SubTitle>
         <p>
-          Vous pouvez modifier votre nom, vos prénoms, votre numéro et votre photo à tout moment
-          depuis votre profil, et y supprimer votre compte. La suppression efface votre nom, vos
-          prénoms, votre numéro, votre photo, votre mot de passe et vos sessions. Dans vos anciennes
-          tontines, vous apparaissez ensuite comme « Compte supprimé ».
+          Vous pouvez modifier votre nom, vos prénoms, votre numéro, votre adresse e-mail et votre
+          photo à tout moment depuis votre profil, et y supprimer votre compte. La suppression
+          efface votre nom, vos prénoms, votre numéro, votre adresse e-mail, votre photo, votre mot
+          de passe et vos sessions. Dans vos anciennes tontines, vous apparaissez ensuite comme «
+          Compte supprimé ».
         </p>
         <p>
           Le journal d’une tontine, lui, ne peut pas être modifié : les actions qui y sont déjà

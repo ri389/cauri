@@ -568,12 +568,35 @@ export function ResetRequestForm({ action }: { action: FormAction }) {
         autoFocus
         required
       />
-      <SubmitButton pendingLabel="Envoi du code…">Recevoir un code par SMS</SubmitButton>
+      <SubmitButton pendingLabel="Envoi du code…">Recevoir un code par e-mail</SubmitButton>
+      <p className="label m-0 text-center">
+        Le code part à l’adresse e-mail confirmée dans votre profil. Sans adresse, le mot de passe
+        ne peut pas encore être récupéré.
+      </p>
     </Form>
   );
 }
 
-/** Forgotten password, step 2: the code received by SMS and the new password. */
+/** The 6-digit code received by email, in large spaced digits. */
+function CodeField({ error }: { error: string | undefined }) {
+  return (
+    <TextField
+      label="Code reçu par e-mail"
+      name="code"
+      inputMode="numeric"
+      autoComplete="one-time-code"
+      maxLength={RESET_CODE_LENGTH}
+      placeholder={'0'.repeat(RESET_CODE_LENGTH)}
+      className="text-center text-xl tracking-[0.4em] tabular-nums"
+      hint="Il expire au bout de 15 minutes."
+      error={error}
+      autoFocus
+      required
+    />
+  );
+}
+
+/** Forgotten password, step 2: the code received by email and the new password. */
 export function ResetPasswordForm({ action, phone }: { action: FormAction; phone: string }) {
   const form = useActionForm(action);
   const { state } = form;
@@ -582,19 +605,7 @@ export function ResetPasswordForm({ action, phone }: { action: FormAction; phone
     <Form form={form} className="flex flex-col gap-4" noValidate>
       <FormError message={state.error} />
       <input type="hidden" name="phone" value={phone} />
-      <TextField
-        label="Code reçu par SMS"
-        name="code"
-        inputMode="numeric"
-        autoComplete="one-time-code"
-        maxLength={RESET_CODE_LENGTH}
-        placeholder={'0'.repeat(RESET_CODE_LENGTH)}
-        className="text-center text-xl tracking-[0.4em] tabular-nums"
-        hint="Il expire au bout de 15 minutes."
-        error={fields.code}
-        autoFocus
-        required
-      />
+      <CodeField error={fields.code} />
       <NewPasswordFields
         name="newPassword"
         label="Nouveau mot de passe"
@@ -1213,6 +1224,135 @@ export function PhoneField({ phone, action }: { phone: string; action: FormActio
         </DialogForm>
       </Dialog>
     </div>
+  );
+}
+
+/**
+ * The email address, where password reset codes go. Its dialog has two
+ * steps: the address and the password, then the code sent to that address.
+ */
+export function EmailField({
+  email,
+  requestAction,
+  confirmAction,
+}: {
+  email: string | null;
+  requestAction: FormAction;
+  confirmAction: FormAction;
+}) {
+  const dialog = useDialog();
+  const title = email === null ? 'Ajouter une adresse e-mail' : 'Modifier mon adresse e-mail';
+  return (
+    <div className="flex items-center gap-3 py-3">
+      <div className="flex min-w-0 grow flex-col">
+        <span className="label">Adresse e-mail</span>
+        {email === null ? (
+          <>
+            <span className="text-[17px] font-medium">—</span>
+            <span className="text-[13px] font-medium text-late">
+              Ajoutez-en une pour pouvoir récupérer votre mot de passe.
+            </span>
+          </>
+        ) : (
+          <>
+            <span className="truncate text-[17px] font-medium">{email}</span>
+            <span className="label">Sert à récupérer votre mot de passe.</span>
+          </>
+        )}
+      </div>
+      <button
+        type="button"
+        className="btn btn-neutral min-h-11 px-2.5"
+        aria-label={email === null ? 'Ajouter : adresse e-mail' : 'Modifier : adresse e-mail'}
+        onClick={dialog.open}
+      >
+        <PencilIcon size={20} />
+      </button>
+      <Dialog dialogRef={dialog.ref} title={title}>
+        <EmailSteps
+          key={dialog.session}
+          requestAction={requestAction}
+          confirmAction={confirmAction}
+          onDone={dialog.close}
+        />
+      </Dialog>
+    </div>
+  );
+}
+
+function EmailSteps({
+  requestAction,
+  confirmAction,
+  onDone,
+}: {
+  requestAction: FormAction;
+  confirmAction: FormAction;
+  onDone: () => void;
+}) {
+  const [address, setAddress] = useState('');
+  // Set once the code is sent: the address it went to.
+  const [sentTo, setSentTo] = useState<string | null>(null);
+  const codeSent = useCallback(() => {
+    setSentTo(address.trim());
+  }, [address]);
+
+  if (sentTo === null) {
+    return (
+      <DialogForm action={requestAction} onDone={codeSent}>
+        {(fields) => (
+          <>
+            <TextField
+              label="Adresse e-mail"
+              name="email"
+              type="email"
+              inputMode="email"
+              autoComplete="email"
+              placeholder="awa@exemple.com"
+              value={address}
+              onChange={(event) => {
+                setAddress(event.target.value);
+              }}
+              hint="Nous y enverrons un code pour la confirmer."
+              error={fields.email}
+              autoFocus
+              required
+            />
+            <TextField
+              label="Mot de passe actuel"
+              name="currentPassword"
+              type="password"
+              autoComplete="current-password"
+              error={fields.currentPassword}
+              required
+            />
+            <SubmitButton pendingLabel="Envoi du code…">Recevoir un code</SubmitButton>
+          </>
+        )}
+      </DialogForm>
+    );
+  }
+  return (
+    <DialogForm action={confirmAction} onDone={onDone}>
+      {(fields) => (
+        <>
+          <p className="m-0 text-ink-soft">
+            Un code vient d’être envoyé à <strong className="break-all text-ink">{sentTo}</strong>.
+            Pensez à regarder dans les courriers indésirables.
+          </p>
+          <CodeField error={fields.code} />
+          <SubmitButton pendingLabel="Confirmation…">Confirmer l’adresse</SubmitButton>
+          <button
+            type="button"
+            className="btn min-h-11 bg-transparent px-3 text-[15px] text-brand hover:bg-brand-soft"
+            onClick={() => {
+              setSentTo(null);
+            }}
+          >
+            Changer d’adresse ou renvoyer un code
+          </button>
+        </>
+      )}
+    </DialogForm>
   );
 }
 

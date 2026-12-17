@@ -5,8 +5,10 @@ import {
   AVATAR_MEDIA_TYPES,
   authResponseSchema,
   errorMessageFr,
+  changeEmailBodySchema,
   changePasswordBodySchema,
   changePhoneBodySchema,
+  confirmEmailBodySchema,
   deleteAccountBodySchema,
   loginBodySchema,
   passwordResetBodySchema,
@@ -179,6 +181,36 @@ export async function changePhone(_state: ActionState, form: FormData): Promise<
   );
 }
 
+/** Adding or changing the email address, step 1: a code is sent to it. */
+export async function requestEmailChange(
+  _state: ActionState,
+  form: FormData,
+): Promise<ActionState> {
+  const input = parseForm(changeEmailBodySchema, {
+    email: formText(form, 'email'),
+    currentPassword: formText(form, 'currentPassword'),
+  });
+  if (!input.ok) return input.state;
+  return wrongCurrentPassword(
+    await attempt(async () => {
+      await api('/me/email', { method: 'POST', body: input.data });
+      return { ok: true };
+    }),
+  );
+}
+
+/** Step 2: the code received at the new address. */
+export async function confirmEmail(_state: ActionState, form: FormData): Promise<ActionState> {
+  const input = parseForm(confirmEmailBodySchema, { code: formText(form, 'code') });
+  if (!input.ok) return input.state;
+  return attempt(async () => {
+    await api('/me/email/confirm', { method: 'POST', body: input.data, schema: userSchema });
+    await flash('Adresse e-mail confirmée');
+    revalidatePath('/', 'layout');
+    return { ok: true };
+  });
+}
+
 /** Where a forgotten password goes once the code is sent: the step that asks for it. */
 function resetCodePath(phone: string): Route {
   return `/mot-de-passe-oublie?numero=${encodeURIComponent(phone)}` as Route;
@@ -193,7 +225,7 @@ export async function requestPasswordReset(
   return attempt(async () => {
     await api('/auth/password-reset/request', { method: 'POST', body: input.data, auth: false });
     if (form.has('resend')) {
-      await flash('Si ce numéro a un compte, un nouveau code vient d’être envoyé.');
+      await flash('Si ce compte a une adresse e-mail, un nouveau code vient d’y être envoyé.');
       revalidatePath('/mot-de-passe-oublie');
       return { ok: true };
     }

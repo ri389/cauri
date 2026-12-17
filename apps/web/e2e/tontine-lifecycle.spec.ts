@@ -283,22 +283,45 @@ test('the profile is edited through dialogs', async ({ page }) => {
   await expectToast(page, 'Mot de passe changé');
 });
 
-test('a forgotten password: the number, then the SMS code', async ({ page }) => {
+test('a forgotten password: the number, then the emailed code', async ({ page }) => {
   await page.goto('/connexion');
   await page.getByRole('link', { name: 'Mot de passe oublié ?' }).click();
   await expect(page.getByRole('heading', { name: 'Mot de passe oublié' })).toBeVisible();
 
   await page.getByLabel('Numéro de téléphone').fill(randomPhone());
-  await page.getByRole('button', { name: 'Recevoir un code par SMS' }).click();
-  await expect(page.getByLabel('Code reçu par SMS')).toBeVisible();
+  await page.getByRole('button', { name: 'Recevoir un code par e-mail' }).click();
+  await expect(page.getByLabel('Code reçu par e-mail')).toBeVisible();
 
   // Unknown number or wrong code: the same answer, nothing is revealed.
-  await page.getByLabel('Code reçu par SMS').fill('000000');
+  await page.getByLabel('Code reçu par e-mail').fill('000000');
   await page.getByLabel('Nouveau mot de passe', { exact: true }).fill(PASSWORD);
   await page.getByLabel('Confirmer le nouveau mot de passe').fill(PASSWORD);
   await page.getByRole('button', { name: 'Changer le mot de passe' }).click();
   await expect(page.getByText(/Ce code est incorrect ou a expiré/).first()).toBeVisible();
   await page.screenshot({ path: 'test-results/mot-de-passe-oublie.png' });
+});
+
+test('an email address is added from the profile, with the password', async ({ browser }) => {
+  const page = await newPage(browser);
+  await page.goto('/connexion?mode=inscription');
+  await register(page, 'Ama Courriel', randomPhone());
+  await expect(page.getByRole('heading', { name: 'Bonjour, Ama' })).toBeVisible();
+  await page.goto('/profil');
+  await expect(
+    page.getByText('Ajoutez-en une pour pouvoir récupérer votre mot de passe.'),
+  ).toBeVisible();
+
+  await page.getByRole('button', { name: 'Ajouter : adresse e-mail' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Ajouter une adresse e-mail' });
+  // A wrong password stops before any email is sent.
+  await dialog.getByLabel('Adresse e-mail').fill('ama@exemple.bj');
+  await dialog.getByLabel('Mot de passe actuel').fill('Pas-le-bon1');
+  await dialog.getByRole('button', { name: 'Recevoir un code' }).click();
+  await expect(dialog.getByText('Mot de passe incorrect.').first()).toBeVisible();
+  await dialog.getByLabel('Adresse e-mail').fill('pas-une-adresse');
+  await dialog.getByRole('button', { name: 'Recevoir un code' }).click();
+  await expect(dialog.getByText(/Entrez une adresse e-mail valide/)).toBeVisible();
+  await page.screenshot({ path: 'test-results/adresse-email.png' });
 });
 
 test('an account is deleted from the profile', async ({ browser }) => {

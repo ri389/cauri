@@ -19,6 +19,9 @@ export const API_ONLY_ERROR_CODES = [
   'RATE_LIMITED',
   'INVALID_IMAGE',
   'RESET_CODE_INVALID',
+  'EMAIL_CODE_INVALID',
+  'EMAIL_ALREADY_USED',
+  'EMAIL_NOT_SENT',
   'ACCOUNT_HAS_ACTIVE_TONTINES',
   'INTERNAL_ERROR',
 ] as const;
@@ -86,7 +89,12 @@ export const errorMessagesFr: Readonly<Record<ApiErrorCode, string>> = {
   INVALID_IMAGE:
     'Cette image est illisible. Choisissez une photo JPEG, PNG ou WebP de moins de 5 Mo.',
   RESET_CODE_INVALID:
-    'Ce code est incorrect ou a expiré. Vérifiez le SMS reçu, ou demandez un nouveau code.',
+    'Ce code est incorrect ou a expiré. Vérifiez l’e-mail reçu, ou demandez un nouveau code.',
+  EMAIL_CODE_INVALID:
+    'Ce code est incorrect ou a expiré. Vérifiez l’e-mail reçu, ou demandez un nouveau code.',
+  EMAIL_ALREADY_USED: 'Cette adresse e-mail est déjà utilisée par un autre compte.',
+  EMAIL_NOT_SENT:
+    'L’e-mail n’a pas pu être envoyé. Vérifiez l’adresse, ou réessayez dans quelques minutes.',
   ACCOUNT_HAS_ACTIVE_TONTINES:
     'Vous faites encore partie d’une tontine en préparation ou en cours. Quittez-la, ou attendez qu’elle se termine, avant de supprimer votre compte.',
   INVITATION_INVALID: 'Ce lien d’invitation n’est plus valable.',

@@ -3,6 +3,8 @@ import { z } from 'zod';
 import {
   fullName,
   loginBodySchema,
+  changeEmailBodySchema,
+  confirmEmailBodySchema,
   passwordResetBodySchema,
   passwordSchema,
   registerBodySchema,
@@ -105,6 +107,32 @@ describe('passwordResetBodySchema', () => {
     expect(passwordResetBodySchema.safeParse({ ...valid, newPassword: 'faible' }).success).toBe(
       false,
     );
+  });
+});
+
+describe('email schemas', () => {
+  it('trims and lowercases the address', () => {
+    expect(
+      changeEmailBodySchema.parse({ email: '  Awa.Sanni@Example.COM ', currentPassword: 'x' }),
+    ).toEqual({ email: 'awa.sanni@example.com', currentPassword: 'x' });
+  });
+
+  it.each(['', 'awa', 'awa@', '@example.com', 'awa @example.com'])(
+    'rejects the address %j',
+    (email) => {
+      expect(changeEmailBodySchema.safeParse({ email, currentPassword: 'x' }).success).toBe(false);
+    },
+  );
+
+  it('requires the password', () => {
+    expect(
+      changeEmailBodySchema.safeParse({ email: 'awa@example.com', currentPassword: '' }).success,
+    ).toBe(false);
+  });
+
+  it('accepts a 6-digit confirmation code only', () => {
+    expect(confirmEmailBodySchema.parse({ code: ' 004211 ' })).toEqual({ code: '004211' });
+    expect(confirmEmailBodySchema.safeParse({ code: '4211' }).success).toBe(false);
   });
 });
 

@@ -274,13 +274,13 @@ Les entrées ne sont jamais réécrites : si une décision change, une nouvelle 
 - **Délai de grâce** : il reste plus court que l'écart entre deux tours (au plus 14 jours), pour qu'une cotisation soit en retard avant l'échéance suivante. Une tontine quotidienne n'a donc pas de délai de grâce. L'API vérifie la règle à la création et à chaque modification de l'un des deux réglages.
 - **Existant** : la migration convertit `WEEKLY` en « 1 semaine » et `MONTHLY` en « 1 mois ». Les anciens événements du journal gardent leur valeur d'origine : ils ne sont jamais réécrits.
 
-## D-034 — Mot de passe oublié par code SMS
+## D-034 — Mot de passe oublié par code (SMS, remplacé par l'e-mail en D-036)
 
 - **Décision** : `POST /auth/password-reset/request` envoie un code à 6 chiffres par SMS ; `POST /auth/password-reset/confirm` reçoit le numéro, le code et le nouveau mot de passe, puis ouvre une session.
   - Le code est stocké haché (SHA-256, avec l'identifiant du compte) dans `password_reset_codes`. Il vit 15 minutes, supporte 5 essais faux, et seul le dernier code envoyé est valable. Un code s'utilise une seule fois (consommation atomique).
   - Au plus 3 codes par compte et par heure, en plus de la limite par IP. Au-delà, l'API ne dit rien : elle répond toujours `202`, que le numéro ait un compte ou non, pour ne pas révéler les numéros inscrits. Un code faux, expiré ou inconnu donne la même erreur `422 RESET_CODE_INVALID`.
   - En cas de succès, toutes les sessions sont fermées (`PASSWORD_RESET`) : un voleur connecté ailleurs est déconnecté. Recevoir le code prouve la possession du numéro, qui passe à « vérifié ».
-- **SMS** : l'envoi passe par le port `SmsSender`. Aucun fournisseur n'est encore choisi : `LogSmsSender` écrit le message dans le journal de l'API en développement (code compris), et seulement « SMS non envoyé » ailleurs. **Il faut brancher un fournisseur avant la mise en production**, sinon personne ne reçoit de code.
+- **SMS** : prévu au départ, mais aucun fournisseur SMS gratuit ou bon marché n'a été retenu pour le Bénin (Twilio coûte environ 0,50 $ par SMS vers l'Afrique de l'Ouest). Le code part donc par e-mail (D-036) ; le SMS (API SMS d'Orange, agrégateur local) reste une évolution future.
 - **Limite assumée** : la réponse à une demande pour un numéro inconnu est un peu plus rapide (pas d'écriture ni d'envoi). La limite par IP rend cette mesure de temps peu exploitable.
 
 ## D-035 — Suppression du compte par anonymisation
@@ -290,3 +290,14 @@ Les entrées ne sont jamais réécrites : si une décision change, une nouvelle 
   - Des contraintes `CHECK` garantissent qu'un compte actif a toujours un numéro, et qu'un compte supprimé n'a plus ni numéro ni mot de passe.
   - **Refus** (`409 ACCOUNT_HAS_ACTIVE_TONTINES`) tant que la personne est membre d'une tontine en préparation, verrouillée ou en cours : les autres membres comptent sur elle. Elle doit la quitter, la faire annuler ou attendre sa fin.
 - **Limite assumée** : les événements déjà inscrits au journal gardent les noms qu'ils contenaient (ajout, départ, retrait d'un membre). Les réécrire briserait la chaîne de hachage. La page « À propos » le dit.
+
+## D-036 — Codes envoyés par e-mail (Brevo)
+
+- **Contexte** : le compte repose sur le numéro de téléphone, mais aucun fournisseur SMS n'est branché (D-034). Brevo envoie gratuitement jusqu'à 300 e-mails par jour.
+- **Décision** : le compte peut porter une adresse e-mail (facultative), qui ne sert qu'aux codes de sécurité.
+  - L'adresse est ajoutée ou changée depuis le profil en deux temps : `POST /me/email` (adresse et mot de passe) envoie un code à 6 chiffres à la nouvelle adresse ; `POST /me/email/confirm` l'enregistre une fois le code revenu. Rien ne change sur le compte avant. Mêmes règles que les codes de réinitialisation : haché, 15 minutes, 5 essais, dernier code seul valable, 3 par heure. L'ancienne adresse est prévenue du changement.
+  - Une adresse n'appartient qu'à un compte (`409 EMAIL_ALREADY_USED`). Elle est stockée en minuscules ; une contrainte `CHECK` garantit qu'elle n'est présente que confirmée, et effacée à la suppression du compte (D-035).
+  - Mot de passe oublié : la personne donne toujours son numéro ; le code part à l'adresse confirmée du compte. Sans adresse, rien n'est envoyé et la réponse reste la même (`202`). Un échec d'envoi est journalisé sans être révélé.
+  - Seule la personne voit son adresse : la liste des membres ne la montre pas.
+- **Envoi** : port `Mailer`. `BrevoMailer` appelle l'API transactionnelle de Brevo (`BREVO_API_KEY`, `MAIL_FROM_EMAIL`, `MAIL_FROM_NAME`). Sans clé, `LogMailer` écrit l'e-mail dans le journal (le code n'apparaît qu'en développement). La clé reste dans `.env`, jamais dans le dépôt.
+- **Limite assumée** : un expéditeur en `@gmail.com` envoyé par Brevo peut tomber dans les courriers indésirables. En production, utiliser une adresse sur un domaine à soi, authentifié dans Brevo (SPF, DKIM, DMARC).

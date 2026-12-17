@@ -3,7 +3,7 @@ import { buildApp, type App } from '../src/app.js';
 import { parseEnv } from '../src/config/env.js';
 import { createPrismaClient, type PrismaClient } from '../src/db/prisma.js';
 import type { Clock } from '../src/lib/clock.js';
-import type { SmsSender } from '../src/modules/auth/sms.js';
+import type { Email, Mailer } from '../src/modules/auth/mailer.js';
 import { testDatabaseUrls } from './database-urls.js';
 
 export const TEST_JWT_SECRET = 'test-secret-that-is-at-least-32-characters-long';
@@ -16,7 +16,7 @@ export interface TestContext {
 
 /** A full application wired to the test database, as the restricted app role. */
 export async function createTestContext(
-  options: { clock?: Clock; authRateLimitPerMinute?: number; sms?: SmsSender } = {},
+  options: { clock?: Clock; authRateLimitPerMinute?: number; mailer?: Mailer } = {},
 ): Promise<TestContext> {
   const env = parseEnv({
     NODE_ENV: 'test',
@@ -30,7 +30,7 @@ export async function createTestContext(
     env,
     prisma,
     ...(options.clock ? { clock: options.clock } : {}),
-    ...(options.sms ? { sms: options.sms } : {}),
+    ...(options.mailer ? { mailer: options.mailer } : {}),
   });
   return {
     app,
@@ -52,18 +52,21 @@ export function uniquePhone(): string {
   return `+229019${String(phoneCounter % 10_000_000).padStart(7, '0')}`;
 }
 
-/** Keeps the text messages the API "sends", to read the codes in tests. */
-export class FakeSms implements SmsSender {
-  readonly sent: { to: string; text: string }[] = [];
+/** Keeps the emails the API "sends", to read the codes in tests. */
+export class FakeMailer implements Mailer {
+  readonly sent: Email[] = [];
+  /** When set, the next sends fail (provider down). */
+  failing = false;
 
-  send(to: string, text: string): Promise<void> {
-    this.sent.push({ to, text });
+  send(email: Email): Promise<void> {
+    if (this.failing) return Promise.reject(new Error('provider down'));
+    this.sent.push(email);
     return Promise.resolve();
   }
 
-  /** The last code sent to a number. */
+  /** The last code sent to an address. */
   lastCode(to: string): string | undefined {
-    const message = this.sent.findLast((sms) => sms.to === to);
-    return /\b(\d{6})\b/.exec(message?.text ?? '')?.[1];
+    const email = this.sent.findLast((message) => message.to === to);
+    return /\b(\d{6})\b/.exec(email?.text ?? '')?.[1];
   }
 }

@@ -1,0 +1,84 @@
+import type { FastifyBaseLogger } from 'fastify';
+
+export interface Email {
+  to: string;
+  subject: string;
+  /** Plain text; the HTML version is built from it. */
+  text: string;
+}
+
+/** Sends a transactional email (see docs/decisions.md, D-036). */
+export interface Mailer {
+  send(email: Email): Promise<void>;
+}
+
+/**
+ * Stand-in when no provider is configured: writes the email to the API log.
+ * Outside development the text (which holds a code) is not logged.
+ */
+export class LogMailer implements Mailer {
+  constructor(
+    private readonly logger: FastifyBaseLogger,
+    private readonly showText: boolean,
+  ) {}
+
+  send(email: Email): Promise<void> {
+    if (this.showText) {
+      this.logger.warn(email, 'Email (not sent: no provider configured)');
+    } else {
+      this.logger.warn('Email not sent: no provider configured');
+    }
+    return Promise.resolve();
+  }
+}
+
+const BREVO_URL = 'https://api.brevo.com/v3/smtp/email';
+const BREVO_TIMEOUT_MS = 10_000;
+
+const escapeHtml = (value: string) =>
+  value.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+
+/** Paragraphs of the text as simple HTML: most mail apps prefer an HTML part. */
+export function textToHtml(text: string): string {
+  const paragraphs = text
+    .split(/\n{2,}/)
+    .map((block) => `<p>${escapeHtml(block).replace(/\n/g, '<br>')}</p>`)
+    .join('\n');
+  return `<!DOCTYPE html><html lang="fr"><body style="font-family:Arial,sans-serif;font-size:16px;line-height:1.5;color:#1f2933">\n${paragraphs}\n</body></html>`;
+}
+
+export class MailerError extends Error {
+  override readonly name = 'MailerError';
+}
+
+/** Brevo transactional emails (https://developers.brevo.com/reference/sendtransacemail). */
+export class BrevoMailer implements Mailer {
+  constructor(
+    private readonly config: { apiKey: string; fromEmail: string; fromName: string },
+    private readonly fetchFn: typeof fetch = fetch,
+  ) {}
+
+  async send(email: Email): Promise<void> {
+    const response = await this.fetchFn(BREVO_URL, {
+      method: 'POST',
+      headers: {
+        'api-key': this.config.apiKey,
+        'content-type': 'application/json',
+        accept: 'application/json',
+      },
+      body: JSON.stringify({
+        sender: { email: this.config.fromEmail, name: this.config.fromName },
+        to: [{ email: email.to }],
+        subject: email.subject,
+        textContent: email.text,
+        htmlContent: textToHtml(email.text),
+      }),
+      signal: AbortSignal.timeout(BREVO_TIMEOUT_MS),
+    });
+    if (!response.ok) {
+      // Brevo's error body names the problem (unverified sender, bad key…), never the key.
+      const detail = await response.text().catch(() => '');
+      throw new MailerError(`Brevo answered ${response.status}: ${detail.slice(0, 300)}`);
+    }
+  }
+}

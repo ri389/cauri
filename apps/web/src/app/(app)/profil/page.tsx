@@ -3,9 +3,11 @@ import Link from 'next/link';
 import {
   changePassword,
   changePhone,
+  confirmEmail,
   deleteAccount,
   logout,
   removeAvatar,
+  requestEmailChange,
   updateProfile,
   uploadAvatar,
 } from '@/app/actions/auth';
@@ -15,6 +17,7 @@ import {
   ChangePasswordButton,
   DeleteAccountButton,
   EditableField,
+  EmailField,
   PhoneField,
 } from '@/components/forms';
 import { ChevronIcon, InfoIcon, LogoutIcon } from '@/components/icons';
@@ -58,6 +61,11 @@ export default async function ProfilePage() {
             autoComplete="given-name"
           />
           <PhoneField phone={formatPhone(me.phone)} action={changePhone} />
+          <EmailField
+            email={me.email}
+            requestAction={requestEmailChange}
+            confirmAction={confirmEmail}
+          />
         </div>
       </section>
 

@@ -10,7 +10,7 @@ export const metadata = { title: 'Mot de passe oublié' };
 
 /**
  * Forgotten password, in two steps on the same page: the phone number, then
- * (with `?numero=`) the code received by SMS and the new password.
+ * (with `?numero=`) the code received by email and the new password.
  */
 export default async function ForgotPasswordPage({
   searchParams,
@@ -28,12 +28,13 @@ export default async function ForgotPasswordPage({
         <h1 className="m-0 text-2xl font-extrabold tracking-tight">Mot de passe oublié</h1>
         <p className="label text-base">
           {phone === null ? (
-            'Nous vous envoyons un code par SMS pour choisir un nouveau mot de passe.'
+            'Nous envoyons un code à l’adresse e-mail de votre compte pour choisir un nouveau mot de passe.'
           ) : (
             <>
-              Si un compte existe pour le{' '}
-              <strong className="whitespace-nowrap text-ink">{formatPhone(phone)}</strong>, un code
-              à 6 chiffres vient de lui être envoyé par SMS.
+              Si le compte du{' '}
+              <strong className="whitespace-nowrap text-ink">{formatPhone(phone)}</strong> a une
+              adresse e-mail confirmée, un code à 6 chiffres vient d’y être envoyé. Pensez à
+              regarder dans les courriers indésirables.
             </>
           )}
         </p>

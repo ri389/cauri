@@ -1,4 +1,4 @@
-import { authResponseSchema, memberListSchema, problemSchema } from '@cauri/contracts';
+import { authResponseSchema, memberListSchema, problemSchema, userSchema } from '@cauri/contracts';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { fixedClock } from '../../src/lib/clock.js';
 import {
@@ -14,17 +14,19 @@ import {
   expectStatus,
   invite,
   join,
+  signIn,
   signUp,
   tontineWithMembers,
+  type TestUser,
 } from '../factories.js';
-import { createTestContext, FakeSms, uniquePhone, type TestContext } from '../helpers.js';
+import { createTestContext, FakeMailer, uniquePhone, type TestContext } from '../helpers.js';
 
 const clock = fixedClock('2026-12-14T09:00:00Z');
-const sms = new FakeSms();
+const mailer = new FakeMailer();
 let ctx: TestContext;
 
 beforeAll(async () => {
-  ctx = await createTestContext({ clock, sms });
+  ctx = await createTestContext({ clock, mailer });
 });
 
 afterAll(async () => {
@@ -51,18 +53,34 @@ const login = (phone: string, password: string) => post('/auth/login', { phone, 
 
 const errorCode = (response: { json(): unknown }) => problemSchema.parse(response.json()).code;
 
+const addressOf = (user: TestUser) => `${user.userId.slice(-12)}@exemple.bj`;
+
+const askEmailCode = (user: TestUser, email: string, currentPassword = PASSWORD) =>
+  user.api.post('/me/email', { email, currentPassword });
+
+const confirmEmail = (user: TestUser, code: string) => user.api.post('/me/email/confirm', { code });
+
+/** A new account with a confirmed email address, as the reset flow needs. */
+async function signUpWithEmail(displayName: string) {
+  const user = await signUp(ctx, displayName);
+  const email = addressOf(user);
+  expectStatus(await askEmailCode(user, email), 202);
+  expectStatus(await confirmEmail(user, mailer.lastCode(email) ?? ''), 200);
+  return { ...user, email };
+}
+
 /** A code that is not the one sent (same length). */
 const wrong = (code: string) => String((Number(code) + 1) % 1_000_000).padStart(6, '0');
 
 describe('forgotten password', () => {
-  it('sends a code by SMS, sets the new password, signs in and closes the old sessions', async () => {
-    const user = await signUp(ctx, 'Afi Mensah');
+  it('emails a code, sets the new password, signs in and closes the old sessions', async () => {
+    const user = await signUpWithEmail('Afi Mensah');
     expectStatus(await requestCode(user.phone), 202);
-    const code = sms.lastCode(user.phone);
+    const code = mailer.lastCode(user.email);
     expect(code).toMatch(/^\d{6}$/);
 
     const body = expectBody(await resetWith(user.phone, code ?? ''), 200, authResponseSchema);
-    expect(body.user).toMatchObject({ id: user.userId, phoneVerified: true });
+    expect(body.user).toMatchObject({ id: user.userId, email: user.email });
     // The session opened before the reset is closed; the new one works.
     expect((await user.api.get('/me')).statusCode).toBe(401);
     expectStatus(await apiClient(ctx, body.tokens.accessToken).get('/me'), 200);
@@ -73,18 +91,18 @@ describe('forgotten password', () => {
 
   it('answers the same for an unknown number, and sends nothing', async () => {
     const phone = uniquePhone();
-    const before = sms.sent.length;
+    const before = mailer.sent.length;
     expectStatus(await requestCode(phone), 202);
-    expect(sms.sent.length).toBe(before);
+    expect(mailer.sent.length).toBe(before);
     const response = await resetWith(phone, '123456');
     expect(response.statusCode).toBe(422);
     expect(errorCode(response)).toBe('RESET_CODE_INVALID');
   });
 
   it('accepts a code only once', async () => {
-    const user = await signUp(ctx, 'Kofi Agbo');
+    const user = await signUpWithEmail('Kofi Agbo');
     await requestCode(user.phone);
-    const code = sms.lastCode(user.phone) ?? '';
+    const code = mailer.lastCode(user.email) ?? '';
     expectStatus(await resetWith(user.phone, code), 200);
     expect(errorCode(await resetWith(user.phone, code, 'Encore-autre3'))).toBe(
       'RESET_CODE_INVALID',
@@ -92,17 +110,17 @@ describe('forgotten password', () => {
   });
 
   it('rejects an expired code', async () => {
-    const user = await signUp(ctx, 'Yao Koffi');
+    const user = await signUpWithEmail('Yao Koffi');
     await requestCode(user.phone);
-    const code = sms.lastCode(user.phone) ?? '';
+    const code = mailer.lastCode(user.email) ?? '';
     advance(RESET_CODE_TTL_MS + 1);
     expect(errorCode(await resetWith(user.phone, code))).toBe('RESET_CODE_INVALID');
   });
 
   it('kills a code after too many wrong guesses, even if the right one comes next', async () => {
-    const user = await signUp(ctx, 'Essi Ahouansou');
+    const user = await signUpWithEmail('Essi Ahouansou');
     await requestCode(user.phone);
-    const code = sms.lastCode(user.phone) ?? '';
+    const code = mailer.lastCode(user.email) ?? '';
     for (let attempt = 0; attempt < RESET_CODE_MAX_ATTEMPTS; attempt++) {
       expect((await resetWith(user.phone, wrong(code))).statusCode).toBe(422);
     }
@@ -110,11 +128,11 @@ describe('forgotten password', () => {
   });
 
   it('keeps only the latest code valid', async () => {
-    const user = await signUp(ctx, 'Sena Houngbo');
+    const user = await signUpWithEmail('Sena Houngbo');
     await requestCode(user.phone);
-    const first = sms.lastCode(user.phone) ?? '';
+    const first = mailer.lastCode(user.email) ?? '';
     await requestCode(user.phone);
-    const second = sms.lastCode(user.phone) ?? '';
+    const second = mailer.lastCode(user.email) ?? '';
     if (first !== second) {
       expect(errorCode(await resetWith(user.phone, first))).toBe('RESET_CODE_INVALID');
     }
@@ -122,8 +140,11 @@ describe('forgotten password', () => {
   });
 
   it('sends at most a few codes per hour, silently', async () => {
-    const user = await signUp(ctx, 'Rachida Bello');
-    const count = () => sms.sent.filter((message) => message.to === user.phone).length;
+    const user = await signUpWithEmail('Rachida Bello');
+    const count = () =>
+      mailer.sent.filter(
+        (email) => email.to === user.email && email.subject.includes('mot de passe'),
+      ).length;
     for (let index = 0; index < RESET_CODES_PER_HOUR + 2; index++) {
       expectStatus(await requestCode(user.phone), 202);
     }
@@ -133,10 +154,106 @@ describe('forgotten password', () => {
     expect(count()).toBe(RESET_CODES_PER_HOUR + 1);
   });
 
+  it('sends nothing to an account without a confirmed address, and answers the same', async () => {
+    const user = await signUp(ctx, 'Sans Adresse');
+    const before = mailer.sent.length;
+    expectStatus(await requestCode(user.phone), 202);
+    expect(mailer.sent.length).toBe(before);
+  });
+
+  it('answers the same when the email cannot be sent', async () => {
+    const user = await signUpWithEmail('Panne Fournisseur');
+    mailer.failing = true;
+    try {
+      expectStatus(await requestCode(user.phone), 202);
+    } finally {
+      mailer.failing = false;
+    }
+  });
+
   it('validates the code format and the new password rules', async () => {
-    const user = await signUp(ctx, 'Abla Dossa');
+    const user = await signUpWithEmail('Abla Dossa');
     expect((await resetWith(user.phone, '12ab56')).statusCode).toBe(400);
     expect((await resetWith(user.phone, '123456', 'faible')).statusCode).toBe(400);
+  });
+});
+
+describe('email address', () => {
+  it('is saved only once the code sent to it comes back', async () => {
+    const user = await signUp(ctx, 'Awa Sanni');
+    const email = addressOf(user);
+    expectStatus(await askEmailCode(user, ` ${email.toUpperCase()} `), 202);
+    const sent = mailer.sent.at(-1);
+    expect(sent?.to).toBe(email);
+    expect(expectBody(await user.api.get('/me'), 200, userSchema).email).toBeNull();
+
+    const updated = expectBody(
+      await confirmEmail(user, mailer.lastCode(email) ?? ''),
+      200,
+      userSchema,
+    );
+    expect(updated.email).toBe(email);
+  });
+
+  it('requires the current password', async () => {
+    const user = await signUp(ctx, 'Komi Lawson');
+    const before = mailer.sent.length;
+    const response = await askEmailCode(user, addressOf(user), 'Pas-le-bon1');
+    expect(response.statusCode).toBe(422);
+    expect(errorCode(response)).toBe('INVALID_CREDENTIALS');
+    expect(mailer.sent.length).toBe(before);
+  });
+
+  it('rejects a wrong or expired code', async () => {
+    const user = await signUp(ctx, 'Edem Akue');
+    const email = addressOf(user);
+    await askEmailCode(user, email);
+    const code = mailer.lastCode(email) ?? '';
+    expect(errorCode(await confirmEmail(user, wrong(code)))).toBe('EMAIL_CODE_INVALID');
+    advance(RESET_CODE_TTL_MS + 1);
+    // The access token has expired too: sign in again.
+    expect(errorCode(await confirmEmail(await signIn(ctx, user), code))).toBe('EMAIL_CODE_INVALID');
+  });
+
+  it('refuses an address used by another account', async () => {
+    const first = await signUpWithEmail('Premier Titulaire');
+    const second = await signUp(ctx, 'Second Demandeur');
+    const response = await askEmailCode(second, first.email);
+    expect(response.statusCode).toBe(409);
+    expect(errorCode(response)).toBe('EMAIL_ALREADY_USED');
+  });
+
+  it('limits the codes per hour', async () => {
+    const user = await signUp(ctx, 'Trop Pressé');
+    for (let index = 0; index < RESET_CODES_PER_HOUR; index++) {
+      expectStatus(await askEmailCode(user, addressOf(user)), 202);
+    }
+    const response = await askEmailCode(user, addressOf(user));
+    expect(response.statusCode).toBe(429);
+    advance(HOUR + 1);
+    expectStatus(await askEmailCode(await signIn(ctx, user), addressOf(user)), 202);
+  });
+
+  it('tells the person when the email cannot be sent', async () => {
+    const user = await signUp(ctx, 'Adresse Fausse');
+    mailer.failing = true;
+    try {
+      const response = await askEmailCode(user, addressOf(user));
+      expect(response.statusCode).toBe(503);
+      expect(errorCode(response)).toBe('EMAIL_NOT_SENT');
+    } finally {
+      mailer.failing = false;
+    }
+  });
+
+  it('warns the previous address when it is replaced', async () => {
+    const user = await signUpWithEmail('Changement Adresse');
+    const next = `nouvelle.${user.email}`;
+    await askEmailCode(user, next);
+    expectStatus(await confirmEmail(user, mailer.lastCode(next) ?? ''), 200);
+    const notice = mailer.sent.at(-1);
+    expect(notice?.to).toBe(user.email);
+    expect(notice?.text).toContain(next);
   });
 });
 
@@ -150,7 +267,7 @@ describe('account deletion', () => {
     });
 
   it('erases personal data, closes the sessions and frees the phone number', async () => {
-    const user = await signUp(ctx, 'Gisèle Adjovi');
+    const user = await signUpWithEmail('Gisèle Adjovi');
     const response = await deleteAccount(user.token, PASSWORD);
     expectStatus(response, 204);
 
@@ -160,6 +277,7 @@ describe('account deletion', () => {
     const row = await ctx.prisma.user.findUniqueOrThrow({ where: { id: user.userId } });
     expect(row).toMatchObject({
       phone: null,
+      email: null,
       passwordHash: null,
       firstName: '',
       lastName: '',

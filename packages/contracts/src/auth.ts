@@ -106,10 +106,29 @@ export const changePhoneBodySchema = z
   .meta({ id: 'ChangePhoneBody' });
 export type ChangePhoneBody = z.input<typeof changePhoneBodySchema>;
 
-/** Length of the one-time code sent by SMS to reset a forgotten password. */
+/** Length of the one-time codes sent by email (password reset, address confirmation). */
 export const RESET_CODE_LENGTH = 6;
 
-/** Step 1 of a forgotten password: send a code by SMS to the number, if it has an account. */
+/** A one-time code as typed: spaces around are ignored. */
+export const oneTimeCodeSchema = z
+  .string()
+  .trim()
+  .regex(new RegExp(`^\\d{${RESET_CODE_LENGTH}}$`))
+  .meta({ description: `The ${RESET_CODE_LENGTH}-digit code received by email` });
+
+/** An email address, lowercased so the same address is never stored twice. */
+export const emailSchema = z
+  .string()
+  .trim()
+  .toLowerCase()
+  .max(254)
+  .pipe(z.email())
+  .meta({ description: 'Email address (stored lowercase)', example: 'awa@example.com' });
+
+/**
+ * Step 1 of a forgotten password: send a code to the confirmed email address
+ * of the account of this number, if there is one.
+ */
 export const passwordResetRequestBodySchema = z
   .object({ phone: phoneSchema })
   .meta({ id: 'PasswordResetRequestBody' });
@@ -119,16 +138,27 @@ export type PasswordResetRequestBody = z.input<typeof passwordResetRequestBodySc
 export const passwordResetBodySchema = z
   .object({
     phone: phoneSchema,
-    code: z
-      .string()
-      .trim()
-      .regex(new RegExp(`^\\d{${RESET_CODE_LENGTH}}$`))
-      .meta({ description: `The ${RESET_CODE_LENGTH}-digit code received by SMS` }),
+    code: oneTimeCodeSchema,
     newPassword: passwordSchema,
     clientType: z.enum(CLIENT_TYPES).default('WEB'),
   })
   .meta({ id: 'PasswordResetBody' });
 export type PasswordResetBody = z.input<typeof passwordResetBodySchema>;
+
+/** Adding or changing the email address: a code is sent to it, the password is required. */
+export const changeEmailBodySchema = z
+  .object({
+    email: emailSchema,
+    currentPassword: z.string().min(1).max(PASSWORD_MAX_LENGTH),
+  })
+  .meta({ id: 'ChangeEmailBody' });
+export type ChangeEmailBody = z.input<typeof changeEmailBodySchema>;
+
+/** The code received at the new address: it is then saved on the account. */
+export const confirmEmailBodySchema = z
+  .object({ code: oneTimeCodeSchema })
+  .meta({ id: 'ConfirmEmailBody' });
+export type ConfirmEmailBody = z.input<typeof confirmEmailBodySchema>;
 
 /** Deleting the account requires the password. */
 export const deleteAccountBodySchema = z
@@ -152,6 +182,8 @@ export const userSchema = z
     /** First name(s) then last name, as shown to the other members. */
     displayName: z.string(),
     phoneVerified: z.boolean(),
+    /** Confirmed email address, where password reset codes go; null when none. */
+    email: z.string().nullable(),
     /** Null without a profile photo; otherwise versions its URL. */
     avatarUpdatedAt: timestampSchema.nullable(),
     createdAt: timestampSchema,

@@ -12,7 +12,8 @@ import { ApiError } from '../../lib/api-error.js';
 import type { Clock } from '../../lib/clock.js';
 import type { LoginThrottle } from './login-throttle.js';
 import type { PasswordHasher } from './passwords.js';
-import type { SmsSender } from './sms.js';
+import type { FastifyBaseLogger } from 'fastify';
+import type { Mailer } from './mailer.js';
 import {
   generateRefreshToken,
   hashToken,
@@ -28,14 +29,16 @@ export interface AuthDependencies {
   accessTokens: AccessTokens;
   hasher: PasswordHasher;
   throttle: LoginThrottle;
-  sms: SmsSender;
+  mailer: Mailer;
+  logger: FastifyBaseLogger;
 }
 
-/** A reset code lives 15 minutes and survives 5 wrong guesses. */
+/** A one-time code (password reset, email confirmation) lives 15 minutes and survives 5 wrong guesses. */
 export const RESET_CODE_TTL_MS = 15 * 60_000;
 export const RESET_CODE_MAX_ATTEMPTS = 5;
-/** At most this many codes per account per hour (SMS cost, harassment). */
+/** At most this many codes of each kind per account per hour (sending quota, harassment). */
 export const RESET_CODES_PER_HOUR = 3;
+const HOUR_MS = 60 * 60_000;
 
 /** What other members see in place of a deleted account's name. */
 export const DELETED_ACCOUNT_NAME = 'Compte supprimé';
@@ -44,6 +47,17 @@ export const DELETED_ACCOUNT_NAME = 'Compte supprimé';
 const UNFINISHED_TONTINE_STATUSES = ['DRAFT', 'MEMBERS_LOCKED', 'ACTIVE'] as const;
 
 const hashResetCode = (userId: string, code: string) => hashToken(`${userId}:${code}`);
+const hashEmailCode = (userId: string, email: string, code: string) =>
+  hashToken(`${userId}:${email}:${code}`);
+
+const newCode = () =>
+  String(randomInt(0, 10 ** RESET_CODE_LENGTH)).padStart(RESET_CODE_LENGTH, '0');
+
+const codeEmailText = (code: string, purpose: string) =>
+  `Bonjour,\n\nVotre code Cauri pour ${purpose} est : ${code}\n\nIl expire dans 15 minutes. Ne le communiquez à personne : l’équipe Cauri ne vous le demandera jamais.\n\nSi vous n’êtes pas à l’origine de cette demande, ignorez cet e-mail.`;
+
+const emailNotSent = () =>
+  new ApiError(503, 'EMAIL_NOT_SENT', 'The email could not be sent, try again later');
 
 export interface SessionMeta {
   userAgent?: string | undefined;
@@ -63,6 +77,7 @@ export function toUserDto(user: User): UserDto {
     lastName: user.lastName,
     displayName: user.displayName,
     phoneVerified: user.phoneVerifiedAt !== null,
+    email: user.email,
     avatarUpdatedAt: user.avatarUpdatedAt?.toISOString() ?? null,
     createdAt: user.createdAt.toISOString(),
   };
@@ -70,6 +85,9 @@ export function toUserDto(user: User): UserDto {
 
 const phoneTaken = () =>
   new ApiError(409, 'PHONE_ALREADY_REGISTERED', 'This phone number is already registered');
+
+const emailTaken = () =>
+  new ApiError(409, 'EMAIL_ALREADY_USED', 'This email address belongs to another account');
 
 const sessionRevoked = () => new ApiError(401, 'SESSION_REVOKED', 'Session revoked');
 const invalidToken = () => new ApiError(401, 'INVALID_TOKEN', 'Invalid token');
@@ -274,21 +292,25 @@ export class AuthService {
   }
 
   /**
-   * Sends a one-time code by SMS to reset a forgotten password. Answers the
-   * same way whether the number has an account or not, and stays silent past
-   * the hourly limit, so it reveals nothing about registered numbers.
+   * Sends a one-time code to the confirmed email address of the account of
+   * this number. Answers the same way whether the number has an account (with
+   * an address) or not, and stays silent past the hourly limit or when the
+   * email fails, so it reveals nothing about registered numbers.
    */
   async requestPasswordReset(phone: string): Promise<void> {
-    const { prisma, clock, sms } = this.deps;
+    const { prisma, clock, mailer, logger } = this.deps;
     const now = clock.now();
-    const user = await prisma.user.findUnique({ where: { phone }, select: { id: true } });
-    if (!user) return;
+    const user = await prisma.user.findUnique({
+      where: { phone },
+      select: { id: true, email: true },
+    });
+    if (!user?.email) return;
     const recent = await prisma.passwordResetCode.count({
-      where: { userId: user.id, createdAt: { gt: new Date(now.getTime() - 60 * 60_000) } },
+      where: { userId: user.id, createdAt: { gt: new Date(now.getTime() - HOUR_MS) } },
     });
     if (recent >= RESET_CODES_PER_HOUR) return;
 
-    const code = String(randomInt(0, 10 ** RESET_CODE_LENGTH)).padStart(RESET_CODE_LENGTH, '0');
+    const code = newCode();
     await prisma.$transaction([
       // Only the latest code is valid.
       prisma.passwordResetCode.updateMany({
@@ -304,16 +326,20 @@ export class AuthService {
         },
       }),
     ]);
-    await sms.send(
-      phone,
-      `Cauri : votre code est ${code}. Il expire dans 15 minutes. Ne le communiquez à personne.`,
-    );
+    try {
+      await mailer.send({
+        to: user.email,
+        subject: `Cauri : votre code ${code} pour changer de mot de passe`,
+        text: codeEmailText(code, 'choisir un nouveau mot de passe'),
+      });
+    } catch (error) {
+      logger.error({ err: error }, 'Password reset email not sent');
+    }
   }
 
   /**
-   * Sets a new password with the code received by SMS, closes every session
-   * (a thief signed in elsewhere is thrown out) and opens a new one. Receiving
-   * the code proves the number, which is marked verified.
+   * Sets a new password with the code received by email, closes every session
+   * (a thief signed in elsewhere is thrown out) and opens a new one.
    */
   async resetPassword(
     input: { phone: string; code: string; newPassword: string; clientType: ClientType },
@@ -353,10 +379,7 @@ export class AuthService {
         where: { userId: user.id, revokedAt: null },
         data: { revokedAt: now, revokedReason: 'PASSWORD_RESET' },
       });
-      return tx.user.update({
-        where: { id: user.id },
-        data: { passwordHash, phoneVerifiedAt: user.phoneVerifiedAt ?? now },
-      });
+      return tx.user.update({ where: { id: user.id }, data: { passwordHash } });
     });
     throttle.reset(input.phone);
     const tokens = await this.openSession(user.id, input.clientType, meta);
@@ -364,8 +387,122 @@ export class AuthService {
   }
 
   /**
-   * Deletes the account: personal data (names, phone, photo, password,
-   * sessions) is erased, and the row stays as "Compte supprimé" so past
+   * First step of adding or changing the email address: checks the password
+   * and sends a code to the new address. Nothing changes on the account until
+   * the code comes back ({@link confirmEmail}).
+   */
+  async requestEmailChange(
+    userId: string,
+    input: { email: string; currentPassword: string },
+  ): Promise<void> {
+    const { prisma, clock, mailer, logger } = this.deps;
+    await this.verifyPassword(userId, input.currentPassword);
+    const now = clock.now();
+    const owner = await prisma.user.findUnique({
+      where: { email: input.email },
+      select: { id: true },
+    });
+    if (owner && owner.id !== userId) throw emailTaken();
+    const recent = await prisma.emailVerificationCode.count({
+      where: { userId, createdAt: { gt: new Date(now.getTime() - HOUR_MS) } },
+    });
+    if (recent >= RESET_CODES_PER_HOUR) {
+      throw new ApiError(429, 'RATE_LIMITED', 'Too many codes requested, try again later');
+    }
+
+    const code = newCode();
+    await prisma.$transaction([
+      prisma.emailVerificationCode.updateMany({
+        where: { userId, usedAt: null },
+        data: { usedAt: now },
+      }),
+      prisma.emailVerificationCode.create({
+        data: {
+          userId,
+          email: input.email,
+          codeHash: hashEmailCode(userId, input.email, code),
+          createdAt: now,
+          expiresAt: new Date(now.getTime() + RESET_CODE_TTL_MS),
+        },
+      }),
+    ]);
+    try {
+      await mailer.send({
+        to: input.email,
+        subject: `Cauri : votre code ${code} pour confirmer votre adresse`,
+        text: codeEmailText(code, 'confirmer cette adresse e-mail'),
+      });
+    } catch (error) {
+      logger.error({ err: error }, 'Email confirmation code not sent');
+      throw emailNotSent();
+    }
+  }
+
+  /** Second step: the code received at the new address saves it on the account. */
+  async confirmEmail(userId: string, code: string): Promise<UserDto> {
+    const { prisma, clock, mailer, logger } = this.deps;
+    const now = clock.now();
+    const invalidCode = () =>
+      new ApiError(422, 'EMAIL_CODE_INVALID', 'The confirmation code is wrong or expired');
+    const latest = await prisma.emailVerificationCode.findFirst({
+      where: { userId, usedAt: null },
+      orderBy: { createdAt: 'desc' },
+    });
+    if (!latest || latest.expiresAt <= now || latest.attempts >= RESET_CODE_MAX_ATTEMPTS) {
+      throw invalidCode();
+    }
+    if (latest.codeHash !== hashEmailCode(userId, latest.email, code)) {
+      await prisma.emailVerificationCode.update({
+        where: { id: latest.id },
+        data: { attempts: { increment: 1 } },
+      });
+      throw invalidCode();
+    }
+
+    let previous: string | null;
+    let updated: User;
+    try {
+      [previous, updated] = await prisma.$transaction(async (tx) => {
+        const consumed = await tx.emailVerificationCode.updateMany({
+          where: { id: latest.id, usedAt: null },
+          data: { usedAt: now },
+        });
+        if (consumed.count === 0) throw invalidCode();
+        const before = await tx.user.findUniqueOrThrow({
+          where: { id: userId },
+          select: { email: true },
+        });
+        const after = await tx.user.update({
+          where: { id: userId },
+          data: { email: latest.email, emailVerifiedAt: now },
+        });
+        return [before.email, after] as const;
+      });
+    } catch (error) {
+      if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') {
+        throw emailTaken();
+      }
+      throw error;
+    }
+
+    if (previous !== null && previous !== updated.email) {
+      // The old address learns of the change: a stolen account would show here.
+      await mailer
+        .send({
+          to: previous,
+          subject: 'Cauri : votre adresse e-mail a été changée',
+          text: `Bonjour,\n\nL’adresse e-mail de votre compte Cauri vient d’être remplacée par ${updated.email ?? ''}.\n\nSi vous n’êtes pas à l’origine de ce changement, changez votre mot de passe depuis votre profil.`,
+        })
+        .catch((error: unknown) => {
+          logger.error({ err: error }, 'Email change notice not sent');
+        });
+    }
+    return toUserDto(updated);
+  }
+
+  /**
+   * Deletes the account: personal data (names, phone, email, photo,
+   * password, sessions) is erased, and the row stays as "Compte supprimé" so past
    * payments and the append-only audit log still add up. Refused while the
    * person belongs to a tontine that is not over.
    */
@@ -389,6 +526,7 @@ export class AuthService {
       }
       await tx.userAvatar.deleteMany({ where: { userId } });
       await tx.passwordResetCode.deleteMany({ where: { userId } });
+      await tx.emailVerificationCode.deleteMany({ where: { userId } });
       await tx.idempotencyRecord.deleteMany({ where: { userId } });
       // Sessions hold device details (user agent): removed, not just revoked.
       await tx.session.deleteMany({ where: { userId } });
@@ -397,6 +535,8 @@ export class AuthService {
         data: {
           phone: null,
           phoneVerifiedAt: null,
+          email: null,
+          emailVerifiedAt: null,
           passwordHash: null,
           firstName: '',
           lastName: '',

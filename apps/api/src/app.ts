@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import helmet from '@fastify/helmet';
 import rateLimit from '@fastify/rate-limit';
-import Fastify, { type FastifyServerOptions } from 'fastify';
+import Fastify, { type FastifyBaseLogger, type FastifyServerOptions } from 'fastify';
 import {
   serializerCompiler,
   validatorCompiler,
@@ -16,7 +16,7 @@ import { AuthService } from './modules/auth/auth-service.js';
 import { LoginThrottle } from './modules/auth/login-throttle.js';
 import { argon2Hasher } from './modules/auth/passwords.js';
 import { authRoutes } from './modules/auth/routes.js';
-import { LogSmsSender, type SmsSender } from './modules/auth/sms.js';
+import { BrevoMailer, LogMailer, type Mailer } from './modules/auth/mailer.js';
 import { AccessTokens } from './modules/auth/tokens.js';
 import { AuditService } from './modules/audit/audit-service.js';
 import { DashboardService } from './modules/dashboard/dashboard-service.js';
@@ -50,8 +50,8 @@ export interface AppDependencies {
   env: Env;
   prisma: PrismaClient;
   clock?: Clock;
-  /** Defaults to writing messages to the log (no SMS provider yet). */
-  sms?: SmsSender;
+  /** Defaults to Brevo when configured, otherwise to writing emails to the log. */
+  mailer?: Mailer;
 }
 
 export const API_PREFIX = '/api/v1';
@@ -66,6 +66,17 @@ function loggerOptions(env: Env): FastifyServerOptions['logger'] {
       ? { transport: { target: 'pino-pretty', options: { translateTime: 'SYS:HH:MM:ss' } } }
       : {}),
   };
+}
+
+function defaultMailer(env: Env, logger: FastifyBaseLogger): Mailer {
+  if (env.BREVO_API_KEY !== undefined && env.MAIL_FROM_EMAIL !== undefined) {
+    return new BrevoMailer({
+      apiKey: env.BREVO_API_KEY,
+      fromEmail: env.MAIL_FROM_EMAIL,
+      fromName: env.MAIL_FROM_NAME,
+    });
+  }
+  return new LogMailer(logger, env.NODE_ENV === 'development');
 }
 
 /**
@@ -90,7 +101,8 @@ export async function buildApp(deps: AppDependencies) {
     accessTokens: new AccessTokens(env.JWT_ACCESS_SECRET, clock),
     hasher: argon2Hasher,
     throttle: new LoginThrottle(clock),
-    sms: deps.sms ?? new LogSmsSender(app.log, env.NODE_ENV === 'development'),
+    mailer: deps.mailer ?? defaultMailer(env, app.log),
+    logger: app.log,
   });
   const context: AppContext = {
     env,
