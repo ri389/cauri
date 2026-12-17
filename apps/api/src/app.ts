@@ -103,6 +103,7 @@ export async function buildApp(deps: AppDependencies) {
     throttle: new LoginThrottle(clock),
     mailer: deps.mailer ?? defaultMailer(env, app.log),
     logger: app.log,
+    appUrl: env.PUBLIC_URL,
   });
   const context: AppContext = {
     env,

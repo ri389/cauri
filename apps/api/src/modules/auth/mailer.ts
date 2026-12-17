@@ -3,8 +3,10 @@ import type { FastifyBaseLogger } from 'fastify';
 export interface Email {
   to: string;
   subject: string;
-  /** Plain text; the HTML version is built from it. */
+  /** Plain text, for mail apps that do not show HTML. */
   text: string;
+  /** The designed version (see emails.ts); built from the text when missing. */
+  html?: string;
 }
 
 /** Sends a transactional email (see docs/decisions.md, D-036). */
@@ -71,7 +73,7 @@ export class BrevoMailer implements Mailer {
         to: [{ email: email.to }],
         subject: email.subject,
         textContent: email.text,
-        htmlContent: textToHtml(email.text),
+        htmlContent: email.html ?? textToHtml(email.text),
       }),
       signal: AbortSignal.timeout(BREVO_TIMEOUT_MS),
     });

@@ -14,6 +14,7 @@ import type { LoginThrottle } from './login-throttle.js';
 import type { PasswordHasher } from './passwords.js';
 import type { FastifyBaseLogger } from 'fastify';
 import type { Mailer } from './mailer.js';
+import { emailChangedEmail, emailConfirmationEmail, passwordResetEmail } from './emails.js';
 import {
   generateRefreshToken,
   hashToken,
@@ -31,6 +32,8 @@ export interface AuthDependencies {
   throttle: LoginThrottle;
   mailer: Mailer;
   logger: FastifyBaseLogger;
+  /** Address of the web app, for the links in emails. */
+  appUrl: string;
 }
 
 /** A one-time code (password reset, email confirmation) lives 15 minutes and survives 5 wrong guesses. */
@@ -53,8 +56,7 @@ const hashEmailCode = (userId: string, email: string, code: string) =>
 const newCode = () =>
   String(randomInt(0, 10 ** RESET_CODE_LENGTH)).padStart(RESET_CODE_LENGTH, '0');
 
-const codeEmailText = (code: string, purpose: string) =>
-  `Bonjour,\n\nVotre code Cauri pour ${purpose} est : ${code}\n\nIl expire dans 15 minutes. Ne le communiquez à personne : l’équipe Cauri ne vous le demandera jamais.\n\nSi vous n’êtes pas à l’origine de cette demande, ignorez cet e-mail.`;
+const CODE_VALID_MINUTES = RESET_CODE_TTL_MS / 60_000;
 
 const emailNotSent = () =>
   new ApiError(503, 'EMAIL_NOT_SENT', 'The email could not be sent, try again later');
@@ -298,11 +300,11 @@ export class AuthService {
    * email fails, so it reveals nothing about registered numbers.
    */
   async requestPasswordReset(phone: string): Promise<void> {
-    const { prisma, clock, mailer, logger } = this.deps;
+    const { prisma, clock, mailer, logger, appUrl } = this.deps;
     const now = clock.now();
     const user = await prisma.user.findUnique({
       where: { phone },
-      select: { id: true, email: true },
+      select: { id: true, email: true, firstName: true },
     });
     if (!user?.email) return;
     const recent = await prisma.passwordResetCode.count({
@@ -329,8 +331,13 @@ export class AuthService {
     try {
       await mailer.send({
         to: user.email,
-        subject: `Cauri : votre code ${code} pour changer de mot de passe`,
-        text: codeEmailText(code, 'choisir un nouveau mot de passe'),
+        ...passwordResetEmail({
+          firstName: user.firstName,
+          code,
+          phone,
+          validMinutes: CODE_VALID_MINUTES,
+          appUrl,
+        }),
       });
     } catch (error) {
       logger.error({ err: error }, 'Password reset email not sent');
@@ -395,8 +402,8 @@ export class AuthService {
     userId: string,
     input: { email: string; currentPassword: string },
   ): Promise<void> {
-    const { prisma, clock, mailer, logger } = this.deps;
-    await this.verifyPassword(userId, input.currentPassword);
+    const { prisma, clock, mailer, logger, appUrl } = this.deps;
+    const user = await this.verifyPassword(userId, input.currentPassword);
     const now = clock.now();
     const owner = await prisma.user.findUnique({
       where: { email: input.email },
@@ -429,8 +436,13 @@ export class AuthService {
     try {
       await mailer.send({
         to: input.email,
-        subject: `Cauri : votre code ${code} pour confirmer votre adresse`,
-        text: codeEmailText(code, 'confirmer cette adresse e-mail'),
+        ...emailConfirmationEmail({
+          firstName: user.firstName,
+          code,
+          email: input.email,
+          validMinutes: CODE_VALID_MINUTES,
+          appUrl,
+        }),
       });
     } catch (error) {
       logger.error({ err: error }, 'Email confirmation code not sent');
@@ -440,7 +452,7 @@ export class AuthService {
 
   /** Second step: the code received at the new address saves it on the account. */
   async confirmEmail(userId: string, code: string): Promise<UserDto> {
-    const { prisma, clock, mailer, logger } = this.deps;
+    const { prisma, clock, mailer, logger, appUrl } = this.deps;
     const now = clock.now();
     const invalidCode = () =>
       new ApiError(422, 'EMAIL_CODE_INVALID', 'The confirmation code is wrong or expired');
@@ -490,8 +502,11 @@ export class AuthService {
       await mailer
         .send({
           to: previous,
-          subject: 'Cauri : votre adresse e-mail a été changée',
-          text: `Bonjour,\n\nL’adresse e-mail de votre compte Cauri vient d’être remplacée par ${updated.email ?? ''}.\n\nSi vous n’êtes pas à l’origine de ce changement, changez votre mot de passe depuis votre profil.`,
+          ...emailChangedEmail({
+            firstName: updated.firstName,
+            newEmail: updated.email ?? '',
+            appUrl,
+          }),
         })
         .catch((error: unknown) => {
           logger.error({ err: error }, 'Email change notice not sent');

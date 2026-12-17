@@ -36,6 +36,8 @@ export const envSchema = z
     /** Sender address, verified in Brevo. Required with BREVO_API_KEY. */
     MAIL_FROM_EMAIL: optional(z.email().optional()),
     MAIL_FROM_NAME: optional(z.string().min(1).max(70).default('Cauri')),
+    /** Address of the web app, for the links in emails. */
+    PUBLIC_URL: optional(z.url().default('http://localhost:3580')),
   })
   .refine((env) => env.BREVO_API_KEY === undefined || env.MAIL_FROM_EMAIL !== undefined, {
     path: ['MAIL_FROM_EMAIL'],

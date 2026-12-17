@@ -18,6 +18,7 @@ describe('parseEnv', () => {
       JWT_ACCESS_SECRET: validEnv.JWT_ACCESS_SECRET,
       AUTH_RATE_LIMIT_PER_MINUTE: 10,
       MAIL_FROM_NAME: 'Cauri',
+      PUBLIC_URL: 'http://localhost:3580',
     });
   });
 
