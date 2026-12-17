@@ -43,6 +43,13 @@
   html {
     -webkit-text-size-adjust: 100%;
   }
+  /*
+   * While a dialog is open the page behind does not scroll, and its scrollbar
+   * goes away: the backdrop then covers the whole screen, with no light strip.
+   */
+  html:has(dialog[open]:modal) {
+    overflow: hidden;
+  }
 
   /*
    * Scrollbars in Cauri's colours: a thin rounded thumb on a transparent track,
