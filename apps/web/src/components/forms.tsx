@@ -42,6 +42,7 @@ import {
   TrashIcon,
 } from './icons';
 import { DatePicker } from './date-picker';
+import { PinInput } from './pin-input';
 import { Select } from './select';
 import { Avatar, FieldError, FormError } from './ui';
 
@@ -580,18 +581,13 @@ export function ResetRequestForm({ action }: { action: FormAction }) {
 /** The 6-digit code received by email, in large spaced digits. */
 function CodeField({ error }: { error: string | undefined }) {
   return (
-    <TextField
+    <PinInput
       label="Code reçu par e-mail"
       name="code"
-      inputMode="numeric"
-      autoComplete="one-time-code"
-      maxLength={RESET_CODE_LENGTH}
-      placeholder={'0'.repeat(RESET_CODE_LENGTH)}
-      className="text-center text-xl tracking-[0.4em] tabular-nums"
+      length={RESET_CODE_LENGTH}
       hint="Il expire au bout de 15 minutes."
       error={error}
       autoFocus
-      required
     />
   );
 }

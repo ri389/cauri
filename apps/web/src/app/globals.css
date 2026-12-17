@@ -151,3 +151,20 @@
     display: none;
   }
 }
+
+/* Code boxes (PinInput): a digit lands with a small pop; the caret blinks. */
+@keyframes pin-pop {
+  from {
+    transform: scale(0.6);
+    opacity: 0;
+  }
+  to {
+    transform: scale(1);
+    opacity: 1;
+  }
+}
+@keyframes pin-caret {
+  50% {
+    opacity: 0;
+  }
+}
