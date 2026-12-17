@@ -69,6 +69,16 @@ export default async function ProfilePage() {
         </div>
       </section>
 
+      <form action={logout}>
+        <SubmitButton
+          className="btn btn-danger w-full max-lg:bg-late-soft"
+          pendingLabel="Déconnexion…"
+        >
+          <LogoutIcon size={20} />
+          Se déconnecter
+        </SubmitButton>
+      </form>
+
       <section aria-labelledby="securite" className="card">
         <h2 id="securite" className="title text-lg">
           Sécurité
@@ -89,16 +99,6 @@ export default async function ProfilePage() {
         </span>
         <ChevronIcon size={20} className="flex-none text-muted" />
       </Link>
-
-      <form action={logout}>
-        <SubmitButton
-          className="btn btn-danger w-full max-lg:bg-late-soft"
-          pendingLabel="Déconnexion…"
-        >
-          <LogoutIcon size={20} />
-          Se déconnecter
-        </SubmitButton>
-      </form>
 
       <section aria-labelledby="suppression" className="card mt-4">
         <h2 id="suppression" className="title text-lg">
