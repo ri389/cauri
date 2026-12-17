@@ -117,15 +117,15 @@ export const authRoutes: FastifyPluginCallbackZod<AppContext> = (app, ctx, done)
       config: { rateLimit },
       schema: {
         tags: ['Auth'],
-        summary: 'Send a password reset code to the email address of the account',
+        summary: 'Forgotten password: email a one-time code to the account',
         description:
-          'The code goes to the confirmed email address of the account of this number. Always answers 202, whether the number has an account (with an address) or not. At most 3 codes per account per hour; a new code cancels the previous one.',
+          'The account is found by its email address or its phone number; the 6-digit code always goes to its confirmed email address. Always answers 202, whether the account exists (with an address) or not. At most 3 codes per account per hour; a new code cancels the previous one.',
         body: passwordResetRequestBodySchema,
         response: { 202: z.undefined(), ...errorResponses(400, 429) },
       },
     },
     async (request, reply) => {
-      await auth.requestPasswordReset(request.body.phone);
+      await auth.requestPasswordReset(request.body.identifier);
       return reply.status(202).send();
     },
   );

@@ -44,10 +44,10 @@ function advance(ms: number) {
 const post = (url: string, payload: object) =>
   ctx.app.inject({ method: 'POST', url: `/api/v1${url}`, payload });
 
-const requestCode = (phone: string) => post('/auth/password-reset/request', { phone });
+const requestCode = (identifier: string) => post('/auth/password-reset/request', { identifier });
 
-const resetWith = (phone: string, code: string, newPassword = NEW_PASSWORD) =>
-  post('/auth/password-reset/confirm', { phone, code, newPassword });
+const resetWith = (identifier: string, code: string, newPassword = NEW_PASSWORD) =>
+  post('/auth/password-reset/confirm', { identifier, code, newPassword });
 
 const login = (identifier: string, password: string) =>
   post('/auth/login', { identifier, password });
@@ -76,11 +76,15 @@ const wrong = (code: string) => String((Number(code) + 1) % 1_000_000).padStart(
 describe('forgotten password', () => {
   it('emails a code, sets the new password, signs in and closes the old sessions', async () => {
     const user = await signUpWithEmail('Afi Mensah');
-    expectStatus(await requestCode(user.phone), 202);
+    // The person gives their address (any case): the code goes there.
+    expectStatus(await requestCode(` ${user.email.toUpperCase()} `), 202);
+    const sent = mailer.sent.at(-1);
+    expect(sent?.to).toBe(user.email);
+    expect(sent?.subject).toContain('changer de mot de passe');
     const code = mailer.lastCode(user.email);
     expect(code).toMatch(/^\d{6}$/);
 
-    const body = expectBody(await resetWith(user.phone, code ?? ''), 200, authResponseSchema);
+    const body = expectBody(await resetWith(user.email, code ?? ''), 200, authResponseSchema);
     expect(body.user).toMatchObject({ id: user.userId, email: user.email });
     // The session opened before the reset is closed; the new one works.
     expect((await user.api.get('/me')).statusCode).toBe(401);
@@ -88,6 +92,21 @@ describe('forgotten password', () => {
 
     expect((await login(user.phone, PASSWORD)).statusCode).toBe(401);
     expectStatus(await login(user.phone, NEW_PASSWORD), 200);
+  });
+
+  it('also finds the account by its number, and still emails the code', async () => {
+    const user = await signUpWithEmail('Yawa Dzidzo');
+    expectStatus(await requestCode(user.phone), 202);
+    expect(mailer.sent.at(-1)?.to).toBe(user.email);
+    const code = mailer.lastCode(user.email) ?? '';
+    expectStatus(await resetWith(user.phone, code), 200);
+  });
+
+  it('answers the same for an unknown address, and sends nothing', async () => {
+    const before = mailer.sent.length;
+    expectStatus(await requestCode('personne@cauri.test'), 202);
+    expect(mailer.sent.length).toBe(before);
+    expect(errorCode(await resetWith('personne@cauri.test', '123456'))).toBe('RESET_CODE_INVALID');
   });
 
   it('answers the same for an unknown number, and sends nothing', async () => {

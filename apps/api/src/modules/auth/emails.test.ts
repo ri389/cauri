@@ -12,7 +12,7 @@ describe('passwordResetEmail', () => {
   const email = passwordResetEmail({
     firstName: 'Awa',
     code: '042917',
-    phone: '+2290197000001',
+    email: 'awa@exemple.bj',
     validMinutes: 15,
     appUrl,
   });
@@ -25,8 +25,8 @@ describe('passwordResetEmail', () => {
     expect(email.html).toContain('Valable 15 minutes');
   });
 
-  it('links to the reset page with the number filled in', () => {
-    const link = 'https://cauri.example/mot-de-passe-oublie?numero=%2B2290197000001';
+  it('links to the code step of the reset page, for this address', () => {
+    const link = 'https://cauri.example/mot-de-passe-oublie?compte=awa%40exemple.bj';
     expect(email.text).toContain(link);
     expect(email.html).toContain(`href="${link}"`);
   });

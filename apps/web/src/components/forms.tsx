@@ -653,7 +653,7 @@ function RegisterForm({ action, next }: { action: FormAction; next: string }) {
   );
 }
 
-/** Forgotten password, step 1: the phone number that will receive a code. */
+/** Forgotten password, step 1: the account's address (or number); the code goes by email. */
 export function ResetRequestForm({ action }: { action: FormAction }) {
   const form = useActionForm(action);
   const { state } = form;
@@ -661,22 +661,21 @@ export function ResetRequestForm({ action }: { action: FormAction }) {
     <Form form={form} className="flex flex-col gap-4" noValidate>
       <FormError message={state.error} />
       <TextField
-        label="Numéro de téléphone"
-        name="phone"
-        type="tel"
-        inputMode="tel"
-        autoComplete="tel"
-        placeholder="01 97 00 00 01"
-        hint="Celui avec lequel vous vous connectez."
-        error={state.fields?.phone}
+        label="Adresse e-mail de votre compte"
+        name="identifier"
+        type="text"
+        inputMode="email"
+        autoComplete="username"
+        autoCapitalize="none"
+        autoCorrect="off"
+        spellCheck={false}
+        placeholder="awa@exemple.com"
+        hint="Vous pouvez aussi entrer votre numéro de téléphone."
+        error={state.fields?.identifier}
         autoFocus
         required
       />
       <SubmitButton pendingLabel="Envoi du code…">Recevoir un code par e-mail</SubmitButton>
-      <p className="label m-0 text-center">
-        Le code part à l’adresse e-mail confirmée dans votre profil. Sans adresse, le mot de passe
-        ne peut pas encore être récupéré.
-      </p>
     </Form>
   );
 }
@@ -696,14 +695,20 @@ function CodeField({ error }: { error: string | undefined }) {
 }
 
 /** Forgotten password, step 2: the code received by email and the new password. */
-export function ResetPasswordForm({ action, phone }: { action: FormAction; phone: string }) {
+export function ResetPasswordForm({
+  action,
+  identifier,
+}: {
+  action: FormAction;
+  identifier: string;
+}) {
   const form = useActionForm(action);
   const { state } = form;
   const fields = state.fields ?? {};
   return (
     <Form form={form} className="flex flex-col gap-4" noValidate>
       <FormError message={state.error} />
-      <input type="hidden" name="phone" value={phone} />
+      <input type="hidden" name="identifier" value={identifier} />
       <CodeField error={fields.code} />
       <NewPasswordFields
         name="newPassword"

@@ -312,3 +312,9 @@ Les entrées ne sont jamais réécrites : si une décision change, une nouvelle 
   - `POST /auth/login` prend un `identifier` : avec un « @ » c'est une adresse (comparée en minuscules), sinon un numéro. Les échecs comptent par compte, quel que soit l'identifiant tapé ; le message d'erreur ne dit pas lequel était faux.
   - Les comptes créés avant gardent leur connexion par numéro ; ils peuvent ajouter une adresse depuis le profil.
 - **Adresses réservées** : l'API n'envoie jamais aux domaines réservés (`.test`, `.example`, `.invalid`, `.localhost`, `example.com/net/org`). En développement seulement, ces e-mails sont gardés en mémoire et lisibles par `GET /api/v1/dev/emails/latest?to=…`, ce qui permet aux tests de bout en bout de lire un code sans vraie boîte aux lettres ni envoi par Brevo.
+
+## D-038 — Mot de passe oublié : on donne son adresse e-mail
+
+- **Contexte** : depuis D-037, chaque nouveau compte a une adresse confirmée. Demander le numéro pour envoyer un code… par e-mail était déroutant.
+- **Décision** : la page « Mot de passe oublié » demande l'adresse e-mail du compte (le numéro reste accepté). `POST /auth/password-reset/request` et `/confirm` prennent un `identifier`, lu comme à la connexion. Le code à usage unique (6 chiffres, 15 minutes, 5 essais, 3 par heure) part toujours à l'adresse confirmée du compte ; la réponse reste `202` que le compte existe ou non.
+- Le lien de l'e-mail ouvre l'étape du code (`/mot-de-passe-oublie?compte=<adresse>`) ; les anciens liens `?numero=` restent lus. Un nouveau mot de passe lève aussi le blocage après échecs de connexion.

@@ -341,22 +341,45 @@ test('the profile is edited through dialogs', async ({ page }) => {
   await expectToast(page, 'Mot de passe changé');
 });
 
-test('a forgotten password: the number, then the emailed code', async ({ page }) => {
-  await page.goto('/connexion');
+test('a forgotten password: the address, then the code sent to it by email', async ({
+  browser,
+}) => {
+  const page = await newPage(browser);
+  const phone = randomPhone();
+  const email = addressFor(phone);
+  await page.goto('/connexion?mode=inscription');
+  await register(page, 'Sena Oubli', phone);
+  await expect(page.getByRole('heading', { name: 'Bonjour, Sena' })).toBeVisible();
+  await page.goto('/profil');
+  await page.getByRole('button', { name: 'Se déconnecter' }).click();
+
   await page.getByRole('link', { name: 'Mot de passe oublié ?' }).click();
   await expect(page.getByRole('heading', { name: 'Mot de passe oublié' })).toBeVisible();
-
-  await page.getByLabel('Numéro de téléphone').fill(randomPhone());
+  await page.getByLabel('Adresse e-mail de votre compte').fill(email);
   await page.getByRole('button', { name: 'Recevoir un code par e-mail' }).click();
-  await expect(page.getByLabel('Code reçu par e-mail')).toBeVisible();
+  await expect(page.getByText(`Si un compte Cauri utilise ${email}`)).toBeVisible();
+  const code = await emailedCode(page, email);
 
-  // Unknown number or wrong code: the same answer, nothing is revealed.
-  await page.getByLabel('Code reçu par e-mail').fill('000000');
-  await page.getByLabel('Nouveau mot de passe', { exact: true }).fill(PASSWORD);
-  await page.getByLabel('Confirmer le nouveau mot de passe').fill(PASSWORD);
+  // A wrong code is refused.
+  const wrong = String((Number(code) + 1) % 1_000_000).padStart(6, '0');
+  await page.getByLabel('Code reçu par e-mail').fill(wrong);
+  await page.getByLabel('Nouveau mot de passe', { exact: true }).fill('Oubli-retrouve1');
+  await page.getByLabel('Confirmer le nouveau mot de passe').fill('Oubli-retrouve1');
   await page.getByRole('button', { name: 'Changer le mot de passe' }).click();
   await expect(page.getByText(/Ce code est incorrect ou a expiré/).first()).toBeVisible();
   await page.screenshot({ path: 'test-results/mot-de-passe-oublie.png' });
+  await page.getByRole('button', { name: 'Corriger' }).click();
+
+  // The emailed code sets the new password and signs in.
+  await page.getByLabel('Code reçu par e-mail').fill(code);
+  await page.getByRole('button', { name: 'Changer le mot de passe' }).click();
+  await expectToast(page, 'Mot de passe changé');
+  await page.goto('/profil');
+  await page.getByRole('button', { name: 'Se déconnecter' }).click();
+  await page.getByLabel('Numéro ou adresse e-mail').fill(email);
+  await page.getByLabel('Mot de passe', { exact: true }).fill('Oubli-retrouve1');
+  await page.getByRole('button', { name: 'Se connecter' }).click();
+  await expect(page.getByRole('heading', { name: 'Bonjour, Sena' })).toBeVisible();
 });
 
 test('the email address is changed from the profile, with the password and a code', async ({

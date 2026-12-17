@@ -106,11 +106,11 @@ const FAQ: readonly { question: string; answer: ReactNode }[] = [
     question: 'J’ai oublié mon mot de passe. Que faire ?',
     answer: (
       <p>
-        Sur la page de connexion, appuyez sur « Mot de passe oublié ? ». Vous recevez un code à 6
-        chiffres par e-mail, valable 15 minutes, qui permet de choisir un nouveau mot de passe. Vos
-        autres appareils sont alors déconnectés. Le code part à l’adresse e-mail de votre compte,
-        confirmée à l’inscription. Compte plus ancien sans adresse ? Ajoutez-en une depuis votre
-        profil, sinon le mot de passe ne pourra pas être récupéré.
+        Sur la page de connexion, appuyez sur « Mot de passe oublié ? » et entrez l’adresse e-mail
+        de votre compte. Vous y recevez un code à 6 chiffres, valable 15 minutes, qui permet de
+        choisir un nouveau mot de passe. Vos autres appareils sont alors déconnectés. Le code part à
+        l’adresse e-mail de votre compte, confirmée à l’inscription. Compte plus ancien sans adresse
+        ? Ajoutez-en une depuis votre profil, sinon le mot de passe ne pourra pas être récupéré.
       </p>
     ),
   },

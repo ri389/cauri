@@ -108,11 +108,15 @@ describe('registerBodySchema', () => {
 });
 
 describe('passwordResetBodySchema', () => {
-  const valid = { phone: '0197000001', code: ' 012345 ', newPassword: 'Nouveau-secret2' };
+  const valid = {
+    identifier: ' Awa@Exemple.BJ ',
+    code: ' 012345 ',
+    newPassword: 'Nouveau-secret2',
+  };
 
-  it('normalizes the phone, trims the code and defaults the client', () => {
+  it('reads the address (or the number), trims the code and defaults the client', () => {
     expect(passwordResetBodySchema.parse(valid)).toEqual({
-      phone: '+2290197000001',
+      identifier: { kind: 'email', value: 'awa@exemple.bj' },
       code: '012345',
       newPassword: 'Nouveau-secret2',
       clientType: 'WEB',

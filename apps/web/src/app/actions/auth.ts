@@ -43,6 +43,7 @@ const ERROR_FIELDS: Partial<Record<ApiErrorCode, string>> = {
   PHONE_ALREADY_REGISTERED: 'phone',
   EMAIL_ALREADY_USED: 'email',
   EMAIL_CODE_INVALID: 'code',
+  RESET_CODE_INVALID: 'code',
 };
 
 function pointAtField(state: ActionState): ActionState {
@@ -255,34 +256,41 @@ export async function confirmEmail(_state: ActionState, form: FormData): Promise
 }
 
 /** Where a forgotten password goes once the code is sent: the step that asks for it. */
-function resetCodePath(phone: string): Route {
-  return `/mot-de-passe-oublie?numero=${encodeURIComponent(phone)}` as Route;
+function resetCodePath(identifier: string): Route {
+  return `/mot-de-passe-oublie?compte=${encodeURIComponent(identifier)}` as Route;
 }
 
 export async function requestPasswordReset(
   _state: ActionState,
   form: FormData,
 ): Promise<ActionState> {
-  const input = parseForm(passwordResetRequestBodySchema, { phone: formText(form, 'phone') });
+  // Sent as typed (address or number): the API tells which, and the code step keeps it.
+  const identifier = formText(form, 'identifier').trim();
+  const input = parseForm(passwordResetRequestBodySchema, { identifier });
   if (!input.ok) return input.state;
   return attempt(async () => {
-    await api('/auth/password-reset/request', { method: 'POST', body: input.data, auth: false });
+    await api('/auth/password-reset/request', {
+      method: 'POST',
+      body: { identifier },
+      auth: false,
+    });
     if (form.has('resend')) {
       await flash('Si ce compte a une adresse e-mail, un nouveau code vient d’y être envoyé.');
       revalidatePath('/mot-de-passe-oublie');
       return { ok: true };
     }
-    redirect(resetCodePath(input.data.phone));
+    redirect(resetCodePath(identifier));
   });
 }
 
 export async function resetPassword(_state: ActionState, form: FormData): Promise<ActionState> {
-  const input = parseForm(passwordResetBodySchema, {
-    phone: formText(form, 'phone'),
-    code: formText(form, 'code'),
+  const body = {
+    identifier: formText(form, 'identifier').trim(),
+    code: formText(form, 'code').trim(),
     newPassword: formText(form, 'newPassword'),
     clientType: 'WEB',
-  });
+  } as const;
+  const input = parseForm(passwordResetBodySchema, body);
   if (!input.ok) return input.state;
   if (formText(form, 'confirmPassword') !== input.data.newPassword) {
     return {
@@ -290,17 +298,19 @@ export async function resetPassword(_state: ActionState, form: FormData): Promis
       fields: { confirmPassword: 'Les deux mots de passe ne correspondent pas.' },
     };
   }
-  return attempt(async () => {
-    const { tokens } = await api('/auth/password-reset/confirm', {
-      method: 'POST',
-      body: input.data,
-      schema: authResponseSchema,
-      auth: false,
-    });
-    await saveSession(tokens);
-    await flash('Mot de passe changé. Vous êtes connecté.');
-    redirect('/');
-  });
+  return pointAtField(
+    await attempt(async () => {
+      const { tokens } = await api('/auth/password-reset/confirm', {
+        method: 'POST',
+        body,
+        schema: authResponseSchema,
+        auth: false,
+      });
+      await saveSession(tokens);
+      await flash('Mot de passe changé. Vous êtes connecté.');
+      redirect('/');
+    }),
+  );
 }
 
 export async function deleteAccount(_state: ActionState, form: FormData): Promise<ActionState> {

@@ -168,18 +168,18 @@ export const loginBodySchema = z
 export type LoginBody = z.input<typeof loginBodySchema>;
 
 /**
- * Step 1 of a forgotten password: send a code to the confirmed email address
- * of the account of this number, if there is one.
+ * Step 1 of a forgotten password: a one-time code goes by email to the
+ * account's confirmed address. The person types that address (or their number).
  */
 export const passwordResetRequestBodySchema = z
-  .object({ phone: phoneSchema })
+  .object({ identifier: loginIdentifierSchema })
   .meta({ id: 'PasswordResetRequestBody' });
 export type PasswordResetRequestBody = z.input<typeof passwordResetRequestBodySchema>;
 
 /** Step 2: the code received and the new password. Signs in on success. */
 export const passwordResetBodySchema = z
   .object({
-    phone: phoneSchema,
+    identifier: loginIdentifierSchema,
     code: oneTimeCodeSchema,
     newPassword: passwordSchema,
     clientType: z.enum(CLIENT_TYPES).default('WEB'),

@@ -181,13 +181,14 @@ const withSite = (appUrl: string, path: string) => `${appUrl.replace(/\/+$/, '')
 export function passwordResetEmail(input: {
   firstName: string | null;
   code: string;
-  phone: string;
+  /** The account's address: the link opens the code step for it. */
+  email: string;
   validMinutes: number;
   appUrl: string;
 }): EmailContent {
   const link = withSite(
     input.appUrl,
-    `/mot-de-passe-oublie?numero=${encodeURIComponent(input.phone)}`,
+    `/mot-de-passe-oublie?compte=${encodeURIComponent(input.email)}`,
   );
   const validity = `Valable ${input.validMinutes} minutes`;
   return {

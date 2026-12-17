@@ -64,6 +64,15 @@ const newCode = () =>
 
 const CODE_VALID_MINUTES = RESET_CODE_TTL_MS / 60_000;
 
+/** How a person names their account: their phone number or their confirmed address. */
+export interface AccountIdentifier {
+  kind: 'phone' | 'email';
+  value: string;
+}
+
+const accountWhere = ({ kind, value }: AccountIdentifier) =>
+  kind === 'email' ? { email: value } : { phone: value };
+
 const emailNotSent = () =>
   new ApiError(503, 'EMAIL_NOT_SENT', 'The email could not be sent, try again later');
 
@@ -238,7 +247,7 @@ export class AuthService {
   /** Signs in with the phone number or the confirmed email address, and the password. */
   async login(
     input: {
-      identifier: { kind: 'phone' | 'email'; value: string };
+      identifier: AccountIdentifier;
       password: string;
       clientType: ClientType;
     },
@@ -246,9 +255,7 @@ export class AuthService {
   ): Promise<AuthResult> {
     const { throttle, hasher, prisma } = this.deps;
     const { kind, value } = input.identifier;
-    const user = await prisma.user.findUnique({
-      where: kind === 'email' ? { email: value } : { phone: value },
-    });
+    const user = await prisma.user.findUnique({ where: accountWhere(input.identifier) });
     // Failures count per account, whichever identifier is typed.
     const key = user ? `user:${user.id}` : `${kind}:${value}`;
     if (throttle.isBlocked(key)) {
@@ -402,16 +409,16 @@ export class AuthService {
   }
 
   /**
-   * Sends a one-time code to the confirmed email address of the account of
-   * this number. Answers the same way whether the number has an account (with
-   * an address) or not, and stays silent past the hourly limit or when the
-   * email fails, so it reveals nothing about registered numbers.
+   * Sends a one-time code (OTP) to the confirmed email address of the account
+   * found by its address or number. Answers the same way whether the account
+   * exists (with an address) or not, and stays silent past the hourly limit or
+   * when the email fails, so it reveals nothing about registered accounts.
    */
-  async requestPasswordReset(phone: string): Promise<void> {
+  async requestPasswordReset(identifier: AccountIdentifier): Promise<void> {
     const { prisma, clock, mailer, logger, appUrl } = this.deps;
     const now = clock.now();
     const user = await prisma.user.findUnique({
-      where: { phone },
+      where: accountWhere(identifier),
       select: { id: true, email: true, firstName: true },
     });
     if (!user?.email) return;
@@ -442,7 +449,7 @@ export class AuthService {
         ...passwordResetEmail({
           firstName: user.firstName,
           code,
-          phone,
+          email: user.email,
           validMinutes: CODE_VALID_MINUTES,
           appUrl,
         }),
@@ -457,7 +464,12 @@ export class AuthService {
    * (a thief signed in elsewhere is thrown out) and opens a new one.
    */
   async resetPassword(
-    input: { phone: string; code: string; newPassword: string; clientType: ClientType },
+    input: {
+      identifier: AccountIdentifier;
+      code: string;
+      newPassword: string;
+      clientType: ClientType;
+    },
     meta: SessionMeta,
   ): Promise<AuthResult> {
     const { prisma, clock, hasher, throttle } = this.deps;
@@ -465,7 +477,7 @@ export class AuthService {
     const invalidCode = () =>
       new ApiError(422, 'RESET_CODE_INVALID', 'The reset code is wrong or expired');
 
-    const user = await prisma.user.findUnique({ where: { phone: input.phone } });
+    const user = await prisma.user.findUnique({ where: accountWhere(input.identifier) });
     if (!user) throw invalidCode();
     const latest = await prisma.passwordResetCode.findFirst({
       where: { userId: user.id, usedAt: null },
@@ -496,7 +508,8 @@ export class AuthService {
       });
       return tx.user.update({ where: { id: user.id }, data: { passwordHash } });
     });
-    throttle.reset(input.phone);
+    // The new password works at once, even after failed sign-ins.
+    throttle.reset(`user:${user.id}`);
     const tokens = await this.openSession(user.id, input.clientType, meta);
     return { user: toUserDto(updated), tokens };
   }
