@@ -10,7 +10,7 @@ const DEV_API_PORT = 4580;
  */
 export function apiBaseUrl(): string {
   // Written out in full: Expo inlines EXPO_PUBLIC_ variables at build time.
-  const configured = process.env.EXPO_PUBLIC_API_URL as string | undefined;
+  const configured = process.env.EXPO_PUBLIC_API_URL;
   if (configured) return `${configured.replace(/\/+$/, '')}/api/v1`;
   const host = Constants.expoConfig?.hostUri?.split(':')[0] ?? 'localhost';
   return `http://${host}:${DEV_API_PORT}/api/v1`;
@@ -18,7 +18,7 @@ export function apiBaseUrl(): string {
 
 /** The web site, for pages the app links to (À propos, invitations). */
 export function siteUrl(): string {
-  const configured = process.env.EXPO_PUBLIC_SITE_URL as string | undefined;
+  const configured = process.env.EXPO_PUBLIC_SITE_URL;
   if (configured) return configured.replace(/\/+$/, '');
   const host = Constants.expoConfig?.hostUri?.split(':')[0] ?? 'localhost';
   return `http://${host}:3580`;

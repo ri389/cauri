@@ -115,7 +115,8 @@ export interface DueSelection {
 export function selectDues(dues: readonly MyDue[]): DueSelection {
   const open = dues
     .filter((due) => due.displayStatus !== 'CONFIRMED')
-    .toSorted((a, b) => a.dueDate.localeCompare(b.dueDate) || a.roundNumber - b.roundNumber);
+    // `sort` on the filtered copy: Hermes (the mobile app) has no `toSorted`.
+    .sort((a, b) => a.dueDate.localeCompare(b.dueDate) || a.roundNumber - b.roundNumber);
   const shown: MyDue[] = [];
   const later = new Map<string, DueSelection['later'][number]>();
   const nextTaken = new Set<string>();
