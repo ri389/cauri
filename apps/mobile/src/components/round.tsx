@@ -14,7 +14,7 @@ import {
 import { router } from 'expo-router';
 import { StyleSheet, View } from 'react-native';
 import { colors, radius } from '@/theme';
-import { CheckIcon, ChevronIcon } from './icons';
+import { CashIcon, CheckIcon, ChevronIcon } from './icons';
 import { MemberAvatar } from './member-avatar';
 import { Button, Card, Label, Pill, ProgressBar, Text, Title } from './ui';
 
@@ -25,11 +25,15 @@ export function indexMembers(members: readonly Member[] | undefined): MemberInde
   return new Map((members ?? []).map((member) => [member.membershipId, member]));
 }
 
-export const roundPath = (tontineId: string, roundId: string) =>
+export const roundPath = (tontineId: string, roundId: string, payout = false) =>
   ({
     pathname: '/tontines/[id]/tours/[roundId]',
-    params: { id: tontineId, roundId },
+    // `verser`: opens the payout form on arrival.
+    params: payout ? { id: tontineId, roundId, verser: '1' } : { id: tontineId, roundId },
   }) as const;
+
+export const reviewPath = (tontineId: string) =>
+  ({ pathname: '/tontines/[id]/valider', params: { id: tontineId } }) as const;
 
 export const payPath = (tontineId: string, roundId: string) =>
   ({
@@ -282,10 +286,13 @@ export function PayoutInfo({
   round,
   organizer,
   myMembershipId,
+  onPayout,
 }: {
   round: RoundDetail;
   organizer: boolean;
   myMembershipId: string;
+  /** Opens the payout form (organizer, on the round's screen). */
+  onPayout?: (() => void) | undefined;
 }) {
   const toMe = round.beneficiary.membershipId === myMembershipId;
   if (round.payout) {
@@ -306,14 +313,29 @@ export function PayoutInfo({
       </View>
     );
   }
-  return (
+  const waiting = (
     <Label>
       {toMe ? 'Le pot vous sera versé' : `Le pot sera versé à ${round.beneficiary.displayName}`}{' '}
       quand tous les paiements seront confirmés.
-      {organizer && round.fullyConfirmed
-        ? ' Vous pouvez enregistrer le versement depuis le site Cauri.'
-        : ''}
     </Label>
+  );
+  if (!organizer || !onPayout) return waiting;
+  if (!round.fullyConfirmed) {
+    return (
+      <View style={styles.payoutWait}>
+        <Button icon={CashIcon} disabled onPress={onPayout}>
+          Verser le pot
+        </Button>
+        <Label style={styles.centerText}>
+          Possible quand les paiements de tous les membres sont confirmés.
+        </Label>
+      </View>
+    );
+  }
+  return (
+    <Button icon={CashIcon} onPress={onPayout}>
+      {`Verser ${formatFcfa(round.expectedPot)} à ${toMe ? 'vous-même' : round.beneficiary.displayName}`}
+    </Button>
   );
 }
 
@@ -361,7 +383,14 @@ export function CurrentRoundCard({
           />
         ))}
       </View>
-      <PayoutInfo round={round} organizer={organizer} myMembershipId={myMembershipId} />
+      <PayoutInfo
+        round={round}
+        organizer={organizer}
+        myMembershipId={myMembershipId}
+        onPayout={() => {
+          router.push(roundPath(tontineId, round.id, true));
+        }}
+      />
       <Button
         variant="link"
         style={styles.start}
@@ -463,6 +492,8 @@ const styles = StyleSheet.create({
     backgroundColor: colors.okSoft,
   },
   history: { gap: 6 },
+  payoutWait: { gap: 6 },
+  centerText: { textAlign: 'center' },
   row: { flexDirection: 'row', alignItems: 'flex-start', gap: 12, paddingVertical: 10 },
   rowLine: { borderBottomWidth: 1, borderBottomColor: colors.line },
   rowBody: { gap: 6, paddingTop: 6 },

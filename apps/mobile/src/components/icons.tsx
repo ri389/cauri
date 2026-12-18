@@ -51,6 +51,71 @@ export const ReviewIcon = icon(
     <Path d="M20 12v6a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h9" />
   </>,
 );
+export const PlusIcon = icon(<Path d="M12 5v14M5 12h14" />, 2.2);
+export const PlusCircleIcon = icon(
+  <>
+    <Circle cx="12" cy="12" r="9" />
+    <Path d="M12 8v8M8 12h8" />
+  </>,
+);
+export const CloseIcon = icon(<Path d="M6 6l12 12M18 6L6 18" />, 2.2);
+export const ShieldIcon = icon(
+  <>
+    <Path d="M12 3l8 3v6c0 4.5-3.4 8.3-8 9-4.6-.7-8-4.5-8-9V6z" />
+    <Path d="M8.5 12l2.5 2.5 4.5-5" />
+  </>,
+);
+export const TrashIcon = icon(
+  <Path d="M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V5a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2" />,
+);
+export const InfoIcon = icon(
+  <>
+    <Circle cx="12" cy="12" r="9" />
+    <Path d="M12 11v5M12 8h.01" />
+  </>,
+);
+export const CashIcon = icon(
+  <>
+    <Path d="M5 6h14a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2z" />
+    <Circle cx="12" cy="12" r="2.5" />
+  </>,
+);
+export const DiceIcon = icon(
+  <>
+    <Path d="M7 4h10a3 3 0 0 1 3 3v10a3 3 0 0 1-3 3H7a3 3 0 0 1-3-3V7a3 3 0 0 1 3-3z" />
+    <Path d="M9 9h.01M15 15h.01M15 9h.01M9 15h.01" strokeWidth={3} />
+  </>,
+);
+export const ArrowUpIcon = icon(<Path d="M12 19V5M6 11l6-6 6 6" />);
+export const ArrowDownIcon = icon(<Path d="M12 5v14M6 13l6 6 6-6" />);
+export const ClockIcon = icon(
+  <>
+    <Circle cx="12" cy="12" r="9" />
+    <Path d="M12 7v5l3 2" />
+  </>,
+);
+export const PencilIcon = icon(<Path d="M4 20h4L19 9l-4-4L4 16zM14 6l4 4" />);
+export const CameraIcon = icon(
+  <>
+    <Path d="M4 8h3l2-3h6l2 3h3a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z" />
+    <Circle cx="12" cy="13.5" r="3.5" />
+  </>,
+);
+export const CalendarIcon = icon(
+  <>
+    <Path d="M6 5h12a2.5 2.5 0 0 1 2.5 2.5V18a2.5 2.5 0 0 1-2.5 2.5H6A2.5 2.5 0 0 1 3.5 18V7.5A2.5 2.5 0 0 1 6 5z" />
+    <Path d="M3.5 10h17M8 3v4M16 3v4" />
+  </>,
+);
+export const ShareIcon = icon(
+  <Path d="M4 13v6a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-6M12 3v12M7 8l5-5 5 5" />,
+);
+export const WhatsAppIcon = icon(
+  <>
+    <Path d="M3.5 20.5l1.3-4A8.5 8.5 0 1 1 8 19.6z" />
+    <Path d="M9 9.5c.3 2.5 2.5 4.7 5 5l1.2-1.2 2 1-.5 1.7c-3.6.2-8.3-4.4-8.2-8.2l1.7-.5 1 2z" />
+  </>,
+);
 export const AlertIcon = icon(
   <>
     <Path d="M12 3l10 18H2z" />

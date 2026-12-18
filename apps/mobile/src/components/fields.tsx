@@ -63,7 +63,7 @@ export function TextField({
           autoCorrect={secret ? false : props.autoCorrect}
           placeholderTextColor={colors.field}
           selectionColor={colors.brand}
-          style={styles.input}
+          style={[styles.input, props.multiline === true && styles.multiline]}
           onFocus={(event) => {
             setFocused(true);
             onFocus?.(event);
@@ -302,6 +302,7 @@ const styles = StyleSheet.create({
     fontSize: 16,
     color: colors.ink,
   },
+  multiline: { minHeight: 92, paddingVertical: 12, textAlignVertical: 'top' },
   eye: {
     width: TAP,
     height: TAP,

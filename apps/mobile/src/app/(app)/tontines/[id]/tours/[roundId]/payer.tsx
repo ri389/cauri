@@ -6,18 +6,18 @@ import {
   formatFcfa,
   formatPhone,
   memberListSchema,
-  paymentMethodLabelsFr,
   roundDetailSchema,
   tontineSchema,
 } from '@cauri/contracts';
-import { PAYMENT_METHODS, type PaymentMethod } from '@cauri/domain';
+import type { PaymentMethod } from '@cauri/domain';
 import * as Clipboard from 'expo-clipboard';
 import * as Crypto from 'expo-crypto';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { TextField } from '@/components/fields';
 import { CheckIcon, CopyIcon } from '@/components/icons';
+import { PaymentMethodPicker } from '@/components/payment-method';
 import { Button, Card, ErrorBanner, Label, Loading, Screen, Text, Title } from '@/components/ui';
 import { api } from '@/lib/api';
 import { validate } from '@/lib/forms';
@@ -164,34 +164,7 @@ function DeclareForm({ contributionId, amount }: { contributionId: string; amoun
   return (
     <Card style={styles.form}>
       {errors.error !== undefined && <ErrorBanner>{errors.error}</ErrorBanner>}
-      <View
-        style={styles.methods}
-        accessibilityRole="radiogroup"
-        accessibilityLabel="Moyen de paiement"
-      >
-        <Text weight="semibold" size={14}>
-          Moyen de paiement
-        </Text>
-        {PAYMENT_METHODS.map((option) => {
-          const selected = method === option;
-          return (
-            <Pressable
-              key={option}
-              onPress={() => {
-                setMethod(option);
-              }}
-              accessibilityRole="radio"
-              accessibilityState={{ checked: selected }}
-              style={[styles.method, selected ? styles.methodOn : styles.methodOff]}
-            >
-              <View style={[styles.radio, selected && styles.radioOn]}>
-                {selected && <View style={styles.radioDot} />}
-              </View>
-              <Text weight={selected ? 'semibold' : 'medium'}>{paymentMethodLabelsFr[option]}</Text>
-            </Pressable>
-          );
-        })}
-      </View>
+      <PaymentMethodPicker value={method} onChange={setMethod} />
       <TextField
         label="Référence de la transaction (facultatif)"
         value={reference}
@@ -230,26 +203,4 @@ const styles = StyleSheet.create({
     gap: 10,
   },
   form: { gap: 16, padding: 20 },
-  methods: { gap: 8 },
-  method: {
-    minHeight: 50,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-    borderRadius: radius.field,
-    paddingHorizontal: 14,
-  },
-  methodOn: { borderWidth: 2, borderColor: colors.brand, backgroundColor: colors.brandSoft },
-  methodOff: { borderWidth: 1.5, borderColor: colors.field, backgroundColor: colors.white },
-  radio: {
-    width: 20,
-    height: 20,
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderRadius: 10,
-    borderWidth: 2,
-    borderColor: colors.field,
-  },
-  radioOn: { borderColor: colors.brand },
-  radioDot: { width: 10, height: 10, borderRadius: 5, backgroundColor: colors.brand },
 });

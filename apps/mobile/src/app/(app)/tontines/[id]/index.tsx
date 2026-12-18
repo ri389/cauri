@@ -18,7 +18,8 @@ import * as Linking from 'expo-linking';
 import { useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
-import { CheckIcon, ReviewIcon } from '@/components/icons';
+import { CheckIcon } from '@/components/icons';
+import { ReviewBanner } from '@/components/review-banner';
 import { MemberAvatar } from '@/components/member-avatar';
 import { CurrentRoundCard, indexMembers, RoundCard, type MemberIndex } from '@/components/round';
 import { Segments } from '@/components/segments';
@@ -184,16 +185,8 @@ function Dashboard({
           </Text>
         </View>
       )}
-      {organizer && dashboard.pendingReviewCount > 0 && (
-        <View style={styles.review}>
-          <ReviewIcon size={24} color={colors.waitDeep} />
-          <Text size={15} color={colors.waitDeep} style={styles.shrink}>
-            <Text weight="semibold" size={15} color={colors.waitDeep}>
-              {plural(dashboard.pendingReviewCount, 'paiement')} à valider
-            </Text>{' '}
-            sur le site Cauri
-          </Text>
-        </View>
+      {organizer && tontine.status === 'ACTIVE' && (
+        <ReviewBanner tontineId={tontine.id} count={dashboard.pendingReviewCount} />
       )}
 
       {round ? (
@@ -377,17 +370,6 @@ const styles = StyleSheet.create({
   total: { gap: 6 },
   notice: { gap: 4, borderRadius: radius.card, padding: 14 },
   noticeRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 12 },
-  review: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-    borderRadius: radius.card,
-    borderWidth: 1,
-    borderColor: colors.waitLine,
-    backgroundColor: colors.waitSoft,
-    paddingHorizontal: 16,
-    paddingVertical: 12,
-  },
   member: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   call: { minHeight: TAP - 16, justifyContent: 'center', alignSelf: 'flex-start' },
   late: { alignItems: 'flex-end', gap: 4 },

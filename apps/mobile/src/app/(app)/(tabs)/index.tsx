@@ -17,7 +17,8 @@ import {
 } from '@cauri/contracts';
 import { router } from 'expo-router';
 import { StyleSheet, View } from 'react-native';
-import { ChevronIcon, ReviewIcon } from '@/components/icons';
+import { ChevronIcon } from '@/components/icons';
+import { ReviewBanner } from '@/components/review-banner';
 import { payPath } from '@/components/round';
 import {
   Button,
@@ -55,15 +56,12 @@ export default function HomeScreen() {
       {error !== undefined && <ErrorBanner>{error}</ErrorBanner>}
       {!ready && error === undefined && <Loading />}
       {dashboard.data?.pendingReviews.map((review) => (
-        <View key={review.tontineId} style={styles.review}>
-          <ReviewIcon size={24} color={colors.waitDeep} />
-          <Text size={15} color={colors.waitDeep} style={styles.grow}>
-            <Text weight="semibold" size={15} color={colors.waitDeep}>
-              {plural(review.count, 'paiement')} à valider
-            </Text>{' '}
-            dans {review.tontineName}
-          </Text>
-        </View>
+        <ReviewBanner
+          key={review.tontineId}
+          tontineId={review.tontineId}
+          count={review.count}
+          tontineName={review.tontineName}
+        />
       ))}
       {dashboard.data && <Dues dues={dashboard.data.dues} />}
       {tontines.data && <MyTontines tontines={tontines.data.items} />}
@@ -195,15 +193,4 @@ const styles = StyleSheet.create({
   start: { alignSelf: 'flex-start', marginLeft: -8 },
   amount: { fontVariant: ['tabular-nums'] },
   lateCard: { borderColor: colors.lateLine },
-  review: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-    borderRadius: 16,
-    borderWidth: 1,
-    borderColor: colors.waitLine,
-    backgroundColor: colors.waitSoft,
-    paddingHorizontal: 16,
-    paddingVertical: 12,
-  },
 });

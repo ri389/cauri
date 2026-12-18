@@ -129,7 +129,7 @@ export function Pill({ tone, children }: { tone: Tone; children: ReactNode }) {
   );
 }
 
-type Variant = 'primary' | 'secondary' | 'danger' | 'neutral' | 'link';
+type Variant = 'primary' | 'secondary' | 'success' | 'danger' | 'dangerSolid' | 'neutral' | 'link';
 
 const buttonColors: Record<
   Variant,
@@ -142,6 +142,8 @@ const buttonColors: Record<
     text: colors.brand,
     border: colors.brand,
   },
+  success: { background: colors.ok, pressed: colors.okDeep, text: colors.white },
+  dangerSolid: { background: colors.late, pressed: colors.lateDeep, text: colors.white },
   danger: {
     background: colors.white,
     pressed: colors.lateSoft,
@@ -188,7 +190,8 @@ export function Button({
         variant === 'link' ? styles.linkButton : styles.button,
         {
           backgroundColor:
-            disabled && variant === 'primary'
+            disabled &&
+            (variant === 'primary' || variant === 'success' || variant === 'dangerSolid')
               ? '#dce2e0'
               : pressed
                 ? palette.pressed

@@ -10,6 +10,7 @@ import { StatusBar } from 'expo-status-bar';
 import { useEffect } from 'react';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { OfflineScreen } from '@/components/offline-screen';
+import { Toast } from '@/components/toast';
 import { SessionProvider, useSession } from '@/lib/session';
 import { colors, fonts } from '@/theme';
 
@@ -31,6 +32,7 @@ export default function RootLayout() {
       <SessionProvider>
         <StatusBar style="dark" />
         {ready && <Navigation />}
+        <Toast />
       </SessionProvider>
     </SafeAreaProvider>
   );
