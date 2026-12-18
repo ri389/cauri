@@ -17,7 +17,7 @@ import {
 } from '@cauri/contracts';
 import { router } from 'expo-router';
 import { StyleSheet, View } from 'react-native';
-import { ChevronIcon } from '@/components/icons';
+import { ChevronIcon, PlusIcon } from '@/components/icons';
 import { ReviewBanner } from '@/components/review-banner';
 import { payPath } from '@/components/round';
 import {
@@ -138,11 +138,34 @@ function Dues({ dues }: { dues: readonly MyDue[] }) {
 function MyTontines({ tontines }: { tontines: readonly Tontine[] }) {
   return (
     <View style={styles.section}>
-      <Title size={18}>Mes tontines</Title>
+      <View style={styles.titleRow}>
+        <Title size={18}>Mes tontines</Title>
+        {tontines.length > 0 && (
+          <Button
+            variant="link"
+            icon={PlusIcon}
+            onPress={() => {
+              router.push('/tontines/nouvelle');
+            }}
+          >
+            Créer
+          </Button>
+        )}
+      </View>
       {tontines.length === 0 ? (
-        <EmptyState title="Aucune tontine pour l’instant">
-          Ouvrez le lien d’invitation reçu sur WhatsApp, ou créez votre tontine sur le site Cauri.
-        </EmptyState>
+        <>
+          <EmptyState title="Aucune tontine pour l’instant">
+            Ouvrez le lien d’invitation reçu sur WhatsApp, ou créez votre propre tontine.
+          </EmptyState>
+          <Button
+            icon={PlusIcon}
+            onPress={() => {
+              router.push('/tontines/nouvelle');
+            }}
+          >
+            Créer une tontine
+          </Button>
+        </>
       ) : (
         tontines.map((tontine) => {
           const badge = tontineBadge(tontine.status);
@@ -188,6 +211,12 @@ function MyTontines({ tontines }: { tontines: readonly Tontine[] }) {
 
 const styles = StyleSheet.create({
   section: { gap: 12 },
+  titleRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginVertical: -8,
+  },
   row: { flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between', gap: 8 },
   grow: { flex: 1 },
   start: { alignSelf: 'flex-start', marginLeft: -8 },
