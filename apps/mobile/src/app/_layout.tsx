@@ -65,6 +65,8 @@ function Navigation() {
       <Stack.Protected guard={signedIn}>
         <Stack.Screen name="(app)" options={{ headerShown: false }} />
       </Stack.Protected>
+      {/* An invitation opens signed in or not: it says how to join either way. */}
+      <Stack.Screen name="rejoindre/[code]" options={{ title: 'Invitation' }} />
       <Stack.Protected guard={!signedIn}>
         <Stack.Screen name="connexion" options={{ headerShown: false }} />
         <Stack.Screen name="inscription" options={{ title: 'Créer un compte' }} />

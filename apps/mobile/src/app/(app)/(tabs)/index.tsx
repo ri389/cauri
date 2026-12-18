@@ -16,8 +16,10 @@ import {
   type Tontine,
 } from '@cauri/contracts';
 import { router } from 'expo-router';
+import { useEffect, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
-import { ChevronIcon, PlusIcon } from '@/components/icons';
+import { ChevronIcon, LinkIcon, PlusIcon } from '@/components/icons';
+import { JoinSheet } from '@/components/join-sheet';
 import { ReviewBanner } from '@/components/review-banner';
 import { payPath } from '@/components/round';
 import {
@@ -32,6 +34,7 @@ import {
   Text,
   Title,
 } from '@/components/ui';
+import { takePendingInvitation } from '@/lib/invitations';
 import { useSession, useUser } from '@/lib/session';
 import { useApi } from '@/lib/use-api';
 import { colors } from '@/theme';
@@ -39,6 +42,13 @@ import { colors } from '@/theme';
 export default function HomeScreen() {
   const user = useUser();
   const { reload } = useSession();
+
+  // An invitation opened before signing in: back to it now.
+  useEffect(() => {
+    const code = takePendingInvitation();
+    if (code !== null) router.push({ pathname: '/rejoindre/[code]', params: { code } });
+  }, []);
+
   const dashboard = useApi('/me/dashboard', myDashboardSchema);
   const tontines = useApi('/tontines', tontineListSchema);
 
@@ -136,8 +146,26 @@ function Dues({ dues }: { dues: readonly MyDue[] }) {
 }
 
 function MyTontines({ tontines }: { tontines: readonly Tontine[] }) {
+  const [joining, setJoining] = useState(false);
+  const join = (
+    <Button
+      variant="secondary"
+      icon={LinkIcon}
+      onPress={() => {
+        setJoining(true);
+      }}
+    >
+      Rejoindre avec un lien
+    </Button>
+  );
   return (
     <View style={styles.section}>
+      <JoinSheet
+        visible={joining}
+        onClose={() => {
+          setJoining(false);
+        }}
+      />
       <View style={styles.titleRow}>
         <Title size={18}>Mes tontines</Title>
         {tontines.length > 0 && (
@@ -165,6 +193,7 @@ function MyTontines({ tontines }: { tontines: readonly Tontine[] }) {
           >
             Créer une tontine
           </Button>
+          {join}
         </>
       ) : (
         tontines.map((tontine) => {
@@ -205,6 +234,7 @@ function MyTontines({ tontines }: { tontines: readonly Tontine[] }) {
           );
         })
       )}
+      {tontines.length > 0 && join}
     </View>
   );
 }

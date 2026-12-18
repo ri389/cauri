@@ -1,5 +1,6 @@
 import {
   dueIn,
+  formatDateFr,
   formatFcfa,
   formatPhone,
   frequencyLabelFr,
@@ -19,6 +20,7 @@ import { useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { CheckIcon } from '@/components/icons';
+import { InvitationCard } from '@/components/invitation-card';
 import { ReviewBanner } from '@/components/review-banner';
 import { MemberAvatar } from '@/components/member-avatar';
 import { CurrentRoundCard, indexMembers, RoundCard, type MemberIndex } from '@/components/round';
@@ -83,16 +85,19 @@ export default function TontineScreen() {
         />
       )}
       {error !== undefined && <ErrorBanner>{error}</ErrorBanner>}
-      {!started && (
-        <View style={[styles.notice, { backgroundColor: colors.brandSoft }]}>
-          <Text weight="semibold" color={colors.brand}>
-            Tontine en préparation
+      {!started && data.myMembership.role !== 'ORGANIZER' && data.status !== 'CANCELLED' && (
+        <View style={[styles.notice, { backgroundColor: colors.waitSoft }]}>
+          <Text weight="semibold" color={colors.waitDeep}>
+            La tontine n’a pas encore démarré
           </Text>
-          <Text size={14} color={colors.inkSoft}>
-            Les tours commenceront quand l’organisateur·rice aura lancé la tontine. Les invitations
-            et le lancement se font pour l’instant depuis le site Cauri.
+          <Text size={14} color={colors.waitDeep}>
+            {data.organizer.displayName} la démarrera quand tout le monde aura rejoint. Premier tour
+            prévu le {formatDateFr(data.startDate)}.
           </Text>
         </View>
+      )}
+      {!started && data.myMembership.role === 'ORGANIZER' && data.status === 'DRAFT' && (
+        <InvitationCard tontine={data} />
       )}
       {shown === 'dashboard' &&
         (dashboard.data ? (

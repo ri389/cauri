@@ -23,3 +23,8 @@ export function siteUrl(): string {
   const host = Constants.expoConfig?.hostUri?.split(':')[0] ?? 'localhost';
   return `http://${host}:3580`;
 }
+
+/** The invitation link members open: the web page, which also works without the app. */
+export function invitationUrl(code: string): string {
+  return `${siteUrl()}/rejoindre/${code}`;
+}

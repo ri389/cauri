@@ -107,6 +107,9 @@ export const CalendarIcon = icon(
     <Path d="M3.5 10h17M8 3v4M16 3v4" />
   </>,
 );
+export const LinkIcon = icon(
+  <Path d="M10 14a4.5 4.5 0 0 0 6.4 0l3-3a4.5 4.5 0 0 0-6.4-6.4l-1 1M14 10a4.5 4.5 0 0 0-6.4 0l-3 3a4.5 4.5 0 0 0 6.4 6.4l1-1" />,
+);
 export const ShareIcon = icon(
   <Path d="M4 13v6a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-6M12 3v12M7 8l5-5 5 5" />,
 );
