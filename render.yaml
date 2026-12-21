@@ -1,0 +1,45 @@
+# Render Blueprint: the API and its PostgreSQL database (see D-040).
+# Render > New > Blueprint, then pick this repository.
+services:
+  - type: web
+    name: cauri-api
+    runtime: docker
+    plan: free
+    region: frankfurt
+    dockerfilePath: ./apps/api/Dockerfile
+    dockerContext: .
+    healthCheckPath: /health
+    autoDeploy: true
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: API_PORT
+        value: '10000'
+      # Behind Render's proxy: client IPs come from X-Forwarded-For.
+      - key: TRUST_PROXY
+        value: 'true'
+      # Owner role: creates the restricted role and runs the migrations.
+      - key: DATABASE_MIGRATION_URL
+        fromDatabase:
+          name: cauri-db
+          property: connectionString
+      # Password of the restricted role the API connects with.
+      - key: APP_DB_PASSWORD
+        generateValue: true
+      - key: JWT_ACCESS_SECRET
+        generateValue: true
+      # Asked when the Blueprint is created; never stored in the repository.
+      - key: BREVO_API_KEY
+        sync: false
+      - key: MAIL_FROM_EMAIL
+        sync: false
+      - key: PUBLIC_URL
+        sync: false
+
+databases:
+  - name: cauri-db
+    plan: free
+    region: frankfurt
+    databaseName: cauri
+    user: cauri
+    ipAllowList: []

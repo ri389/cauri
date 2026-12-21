@@ -338,3 +338,13 @@ Les entrées ne sont jamais réécrites : si une décision change, une nouvelle 
   - **Interface** : chaque valeur se lit telle quelle, et un crayon ouvre une feuille qui monte du bas pour la modifier. Les confirmations passent aussi par ces feuilles, jamais par les alertes du système. Un message bref confirme chaque action.
 - **Moteur JavaScript** : l'application tourne sur Hermes, qui n'a pas toutes les nouveautés d'ES2023 (`toSorted` a fait planter l'accueil). `@cauri/contracts` et `@cauri/domain` sont donc typés en ES2022 : le compilateur refuse ce qui manquerait au téléphone.
 - **Paquets partagés** : l'application lit leur version compilée (`dist`). `pnpm dev`, `android`, `ios` et `export` de l'application les construisent d'abord (turbo), de même que le build EAS (`eas-build-post-install`).
+
+## D-040 — L'API hébergée sur Render, en attendant le VPS
+
+- **Contexte** : l'APK doit appeler une API joignable de partout, pas seulement depuis le Wi-Fi de l'ordinateur de développement. Le VPS prévu par D-014 n'existe pas encore.
+- **Décision** : l'API et sa base PostgreSQL tournent sur Render, décrites dans `render.yaml` (Blueprint), région Francfort, la plus proche du Bénin.
+  - **Image** : `apps/api/Dockerfile` construit seulement l'API et les paquets dont elle dépend. La même image servira sur le VPS.
+  - **Démarrage** (`dist/hosted.js`) : Render ne donne qu'un propriétaire de base. Au démarrage, ce propriétaire crée le rôle restreint `cauri_app` ou met à jour son mot de passe, puis applique les migrations. L'API se connecte ensuite avec `cauri_app`, qui ne peut toujours ni modifier ni supprimer le journal d'audit.
+  - **Secrets** : le secret des jetons et le mot de passe de `cauri_app` sont générés par Render. La clé Brevo, l'adresse d'expédition et l'adresse du site se saisissent dans Render ; aucun n'est dans le dépôt. La base n'accepte aucune connexion venue d'Internet (`ipAllowList: []`).
+- **Limites de l'offre gratuite** : l'API s'endort après 15 minutes sans requête et met environ une minute à se réveiller. La base gratuite expire 30 jours après sa création, puis elle est supprimée 14 jours plus tard si elle n'est pas passée en offre payante.
+- **Raison** : c'est le moyen le plus rapide de tester l'application sur un vrai téléphone. D-014 reste la cible : le Dockerfile et le script de démarrage y resservent tels quels.

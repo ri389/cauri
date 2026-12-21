@@ -22,6 +22,8 @@ pnpm --filter @cauri/web test:e2e     # parcours complet dans un navigateur (API
 
 Application mobile (Android et iOS, Expo) : avec l'API démarrée, `pnpm --filter @cauri/mobile dev`, puis scannez le QR code avec Expo Go, sur un téléphone connecté au même Wi-Fi que l'ordinateur. L'application appelle l'API sur l'adresse de l'ordinateur, port 4580. Elle fait tout ce que fait le site : payer, valider les paiements, verser le pot, créer et préparer une tontine, inviter et rejoindre par lien, vérifier le tirage, lire le journal, gérer son profil. Les builds installables (APK Android, iOS) se lancent depuis l'onglet Actions de GitHub, workflow « Mobile builds » (EAS, voir D-039).
 
+Hébergement de l'API : Render, décrit par `render.yaml` (voir D-040). Dans Render, **New > Blueprint**, choisissez ce dépôt, puis renseignez `BREVO_API_KEY`, `MAIL_FROM_EMAIL` et `PUBLIC_URL`. Chaque push sur `main` redéploie l'API.
+
 Avant le premier `test:e2e` : `pnpm --filter @cauri/web exec playwright install chromium`.
 
 Documentation de l'API : http://localhost:4580/docs (spécification OpenAPI : `/api/v1/openapi.json`).
