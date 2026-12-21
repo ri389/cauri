@@ -1,6 +1,5 @@
 import {
   dueIn,
-  formatDateFr,
   formatFcfa,
   formatPhone,
   frequencyLabelFr,
@@ -16,16 +15,17 @@ import {
   type TontineDashboard,
 } from '@cauri/contracts';
 import * as Linking from 'expo-linking';
-import { useLocalSearchParams } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
-import { CheckIcon } from '@/components/icons';
-import { InvitationCard } from '@/components/invitation-card';
+import { CheckIcon, DiceIcon } from '@/components/icons';
 import { ReviewBanner } from '@/components/review-banner';
 import { MemberAvatar } from '@/components/member-avatar';
+import { Preparation } from '@/components/preparation';
 import { CurrentRoundCard, indexMembers, RoundCard, type MemberIndex } from '@/components/round';
 import { Segments } from '@/components/segments';
 import {
+  Button,
   Card,
   ErrorBanner,
   Label,
@@ -67,7 +67,7 @@ export default function TontineScreen() {
 
   const data = tontine.data;
   const memberIndex = indexMembers(members.data?.items);
-  const shown: View_ = started ? view : 'members';
+  const shown: View_ | null = started ? view : null;
 
   return (
     <Screen edges={['bottom']} refreshing={refreshing} onRefresh={onRefresh}>
@@ -85,20 +85,18 @@ export default function TontineScreen() {
         />
       )}
       {error !== undefined && <ErrorBanner>{error}</ErrorBanner>}
-      {!started && data.myMembership.role !== 'ORGANIZER' && data.status !== 'CANCELLED' && (
-        <View style={[styles.notice, { backgroundColor: colors.waitSoft }]}>
-          <Text weight="semibold" color={colors.waitDeep}>
-            La tontine n’a pas encore démarré
-          </Text>
-          <Text size={14} color={colors.waitDeep}>
-            {data.organizer.displayName} la démarrera quand tout le monde aura rejoint. Premier tour
-            prévu le {formatDateFr(data.startDate)}.
-          </Text>
-        </View>
-      )}
-      {!started && data.myMembership.role === 'ORGANIZER' && data.status === 'DRAFT' && (
-        <InvitationCard tontine={data} />
-      )}
+      {!started &&
+        (members.data ? (
+          <Preparation
+            tontine={data}
+            members={members.data.items}
+            onChanged={async () => {
+              await Promise.all([tontine.refresh(), members.refresh()]);
+            }}
+          />
+        ) : (
+          members.error === undefined && <Loading />
+        ))}
       {shown === 'dashboard' &&
         (dashboard.data ? (
           <Dashboard tontine={data} dashboard={dashboard.data} members={memberIndex} />
@@ -359,6 +357,17 @@ function Members({ tontine, members }: { tontine: Tontine; members: readonly Mem
           </Card>
         );
       })}
+      {tontine.payoutOrderMode === 'RANDOM_DRAW' && (
+        <Button
+          variant="secondary"
+          icon={DiceIcon}
+          onPress={() => {
+            router.push({ pathname: '/tontines/[id]/tirage', params: { id: tontine.id } });
+          }}
+        >
+          Voir le tirage au sort
+        </Button>
+      )}
     </View>
   );
 }

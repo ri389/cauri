@@ -218,6 +218,42 @@ export function Button({
   );
 }
 
+/** A square button with only an icon; the label is read by screen readers. */
+export function IconButton({
+  icon: Icon,
+  label,
+  onPress,
+  disabled = false,
+  color = colors.brand,
+  bordered = false,
+}: {
+  icon: (props: IconProps) => ReactNode;
+  label: string;
+  onPress: () => void;
+  disabled?: boolean;
+  color?: string;
+  /** With a light border, like a neutral button. */
+  bordered?: boolean;
+}) {
+  return (
+    <Pressable
+      onPress={onPress}
+      disabled={disabled}
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      accessibilityState={{ disabled }}
+      hitSlop={4}
+      style={({ pressed }) => [
+        styles.iconButton,
+        bordered && styles.iconButtonBordered,
+        pressed && { backgroundColor: colors.brandSoft },
+      ]}
+    >
+      <Icon size={20} color={disabled ? colors.line : color} />
+    </Pressable>
+  );
+}
+
 /** A form's general error, read out by screen readers when it appears. */
 export function ErrorBanner({ children }: { children: ReactNode }) {
   return (
@@ -383,6 +419,18 @@ export const styles = StyleSheet.create({
     paddingHorizontal: 8,
   },
   buttonText: { textAlign: 'center' },
+  iconButton: {
+    width: TAP,
+    height: TAP,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: radius.field,
+  },
+  iconButtonBordered: {
+    borderWidth: 1.5,
+    borderColor: colors.field,
+    backgroundColor: colors.white,
+  },
   errorBanner: {
     flexDirection: 'row',
     alignItems: 'flex-start',
