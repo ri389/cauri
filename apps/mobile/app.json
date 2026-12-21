@@ -38,6 +38,14 @@
           "resizeMode": "contain",
           "backgroundColor": "#f4f6f5"
         }
+      ],
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Cauri utilise vos photos pour votre photo de profil.",
+          "cameraPermission": "Cauri utilise l’appareil photo pour votre photo de profil.",
+          "microphonePermission": false
+        }
       ]
     ],
     "experiments": {
