@@ -369,7 +369,9 @@ function DrawCard({ tontine }: { tontine: Tontine }) {
     <Card style={styles.card}>
       <View style={styles.titleRow}>
         <DiceIcon size={22} color={colors.brand} />
-        <Title size={18}>Tirage au sort</Title>
+        <View style={styles.grow}>
+          <Title size={18}>Tirage au sort</Title>
+        </View>
       </View>
       {draw.error !== undefined && <ErrorBanner>{draw.error}</ErrorBanner>}
       {draw.data ? (

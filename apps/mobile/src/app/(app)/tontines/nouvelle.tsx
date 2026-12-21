@@ -141,7 +141,12 @@ export default function NewTontineScreen() {
             accessibilityLabel="Montant par tour, en francs CFA"
             style={[styles.amountInput, amount === '' && styles.amountEmpty]}
           />
-          <View style={styles.currency}>
+          <View
+            style={[
+              styles.currency,
+              errors.fields.contributionAmount !== undefined && { borderLeftColor: colors.late },
+            ]}
+          >
             <Text weight="semibold">FCFA</Text>
           </View>
         </View>
@@ -396,6 +401,8 @@ const styles = StyleSheet.create({
     fontFamily: fonts.bold,
     fontSize: 18,
     color: colors.ink,
+    includeFontPadding: false,
+    textAlignVertical: 'center',
   },
   amountEmpty: { fontFamily: fonts.regular, fontSize: 16 },
   currency: {
@@ -432,6 +439,8 @@ const styles = StyleSheet.create({
     fontFamily: fonts.semibold,
     fontSize: 17,
     color: colors.ink,
+    includeFontPadding: false,
+    textAlignVertical: 'center',
   },
   units: { flexDirection: 'row', gap: 8 },
   mode: {

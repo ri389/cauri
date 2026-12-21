@@ -52,7 +52,7 @@ export function RoundBadge({ round }: { round: RoundSummary }) {
 export function RoundProgress({ round }: { round: RoundSummary }) {
   return (
     <View style={styles.progress}>
-      <View style={styles.between}>
+      <View style={[styles.between, styles.wrap]}>
         <Text size={14}>
           <Text weight="bold" size={14} style={styles.amount}>
             {formatFcfa(round.collectedAmount)}
@@ -472,6 +472,7 @@ const styles = StyleSheet.create({
   },
   badgeRow: { flexDirection: 'row', alignItems: 'center', gap: 2, marginRight: -4 },
   progress: { gap: 6 },
+  wrap: { flexWrap: 'wrap' },
   counts: { flexDirection: 'row', flexWrap: 'wrap', columnGap: 12, rowGap: 4 },
   count: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   dot: { width: 8, height: 8, borderRadius: 4 },

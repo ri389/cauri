@@ -143,7 +143,9 @@ function HowItWorks({ draw }: { draw: Draw | null }) {
     <Card style={styles.card}>
       <View style={styles.titleRow}>
         <DiceIcon size={22} color={colors.brand} />
-        <Title size={18}>Un tirage que chacun peut vérifier</Title>
+        <View style={styles.grow}>
+          <Title size={18}>Un tirage que chacun peut vérifier</Title>
+        </View>
       </View>
       {[
         'À la validation des membres, Cauri tire une graine secrète et publie son empreinte (engagement).',

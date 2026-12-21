@@ -298,7 +298,9 @@ function CashCard({
     <Card style={styles.card}>
       <View style={styles.head}>
         <CashIcon size={22} color={colors.brand} />
-        <Title size={18}>Paiement reçu en main propre ?</Title>
+        <View style={styles.grow}>
+          <Title size={18}>Paiement reçu en main propre ?</Title>
+        </View>
       </View>
       {unpaid.length === 0 ? (
         <View style={styles.head}>
