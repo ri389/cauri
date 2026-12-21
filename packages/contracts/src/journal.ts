@@ -1,7 +1,7 @@
-import type { AuditEventDto } from '@cauri/contracts';
-import { auditActionLabelsFr, formatFcfa, paymentMethodLabelsFr } from '@cauri/contracts';
 import { PAYMENT_METHODS, type PaymentMethod } from '@cauri/domain';
-import { firstName } from './format';
+import type { AuditEventDto } from './audit.js';
+import { firstName } from './display.js';
+import { auditActionLabelsFr, formatFcfa, paymentMethodLabelsFr } from './fr.js';
 
 /** A sentence, as text runs; `strong` runs are people's names. */
 export type Sentence = readonly { text: string; strong?: boolean }[];

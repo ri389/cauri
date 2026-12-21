@@ -1,10 +1,9 @@
-import { formatInstantFr } from '@cauri/contracts';
+import { describeEvent, formatInstantFr, type JournalTone } from '@cauri/contracts';
 import type { Route } from 'next';
 import Link from 'next/link';
 import { AlertIcon, ShieldIcon } from '@/components/icons';
 import { Notice } from '@/components/ui';
 import { getAuditPage, getMembers, verifyAudit } from '@/lib/data';
-import { describeEvent, type JournalTone } from '@/lib/journal';
 
 export const metadata = { title: 'Journal' };
 

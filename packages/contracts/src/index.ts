@@ -6,6 +6,7 @@ export * from './display.js';
 export * from './draw.js';
 export * from './errors.js';
 export * from './fr.js';
+export * from './journal.js';
 export * from './members.js';
 export * from './payments.js';
 export * from './phone.js';

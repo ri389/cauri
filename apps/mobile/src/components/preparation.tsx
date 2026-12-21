@@ -15,7 +15,7 @@ import { api, ApiProblem } from '@/lib/api';
 import { useLoader } from '@/lib/use-api';
 import { useSubmit } from '@/lib/use-submit';
 import { colors, radius, TAP } from '@/theme';
-import { ArrowDownIcon, ArrowUpIcon, CheckIcon, DiceIcon } from './icons';
+import { ArrowDownIcon, ArrowUpIcon, CheckIcon, DiceIcon, ShieldIcon } from './icons';
 import { InvitationCard } from './invitation-card';
 import { MemberAvatar } from './member-avatar';
 import { ConfirmSheet } from './sheet';
@@ -70,6 +70,15 @@ export function Preparation({
         <OrderCard tontine={tontine} members={members} onChanged={onChanged} />
       )}
       {organizer && <StartCard tontine={tontine} members={members} onChanged={onChanged} />}
+      <Button
+        variant="link"
+        icon={ShieldIcon}
+        onPress={() => {
+          router.push({ pathname: '/tontines/[id]/journal', params: { id: tontine.id } });
+        }}
+      >
+        Journal de la tontine
+      </Button>
     </>
   );
 }

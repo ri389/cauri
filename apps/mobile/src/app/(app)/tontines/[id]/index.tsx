@@ -18,7 +18,7 @@ import * as Linking from 'expo-linking';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
-import { CheckIcon, DiceIcon } from '@/components/icons';
+import { CheckIcon, DiceIcon, ShieldIcon } from '@/components/icons';
 import { ReviewBanner } from '@/components/review-banner';
 import { MemberAvatar } from '@/components/member-avatar';
 import { Preparation } from '@/components/preparation';
@@ -357,6 +357,15 @@ function Members({ tontine, members }: { tontine: Tontine; members: readonly Mem
           </Card>
         );
       })}
+      <Button
+        variant="secondary"
+        icon={ShieldIcon}
+        onPress={() => {
+          router.push({ pathname: '/tontines/[id]/journal', params: { id: tontine.id } });
+        }}
+      >
+        Journal de la tontine
+      </Button>
       {tontine.payoutOrderMode === 'RANDOM_DRAW' && (
         <Button
           variant="secondary"

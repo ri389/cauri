@@ -17,6 +17,7 @@ export default function SignedInLayout() {
       <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
       <Stack.Screen name="tontines/nouvelle" options={{ title: 'Créer une tontine' }} />
       <Stack.Screen name="tontines/[id]/index" options={{ title: '' }} />
+      <Stack.Screen name="tontines/[id]/journal" options={{ title: 'Journal' }} />
       <Stack.Screen name="tontines/[id]/tirage" options={{ title: 'Tirage au sort' }} />
       <Stack.Screen name="tontines/[id]/valider" options={{ title: 'Paiements à valider' }} />
       <Stack.Screen name="tontines/[id]/tours/[roundId]/index" options={{ title: '' }} />
