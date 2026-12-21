@@ -2,7 +2,7 @@ import { drawSchema, formatInstantFr, type Draw } from '@cauri/contracts';
 import { verifyDraw, type DrawRecord, type DrawVerification } from '@cauri/domain';
 import { useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { Platform, Pressable, StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 import { AlertIcon, CheckIcon, ChevronIcon, DiceIcon, ShieldIcon } from '@/components/icons';
 import { Button, Card, ErrorBanner, Label, Loading, Screen, Text, Title } from '@/components/ui';
 import { api, ApiProblem } from '@/lib/api';
@@ -204,7 +204,7 @@ function Technical({ label, value }: { label: string; value: string }) {
     <View style={styles.gap4}>
       <Label>{label}</Label>
       <View style={styles.code}>
-        <Text size={12} style={styles.mono} selectable>
+        <Text size={12} selectable>
           {value}
         </Text>
       </View>
@@ -244,5 +244,4 @@ const styles = StyleSheet.create({
   rotated: { transform: [{ rotate: '90deg' }] },
   technical: { gap: 12, paddingHorizontal: 14, paddingBottom: 14 },
   code: { borderRadius: radius.field, backgroundColor: colors.canvas, padding: 12 },
-  mono: { fontFamily: Platform.select({ ios: 'Menlo', default: 'monospace' }) },
 });

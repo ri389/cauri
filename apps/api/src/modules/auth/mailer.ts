@@ -46,7 +46,7 @@ export function textToHtml(text: string): string {
     .split(/\n{2,}/)
     .map((block) => `<p>${escapeHtml(block).replace(/\n/g, '<br>')}</p>`)
     .join('\n');
-  return `<!DOCTYPE html><html lang="fr"><body style="font-family:Arial,sans-serif;font-size:16px;line-height:1.5;color:#1f2933">\n${paragraphs}\n</body></html>`;
+  return `<!DOCTYPE html><html lang="fr"><body style="font-family:'Poppins','Segoe UI',Helvetica,Arial,sans-serif;font-size:16px;line-height:1.5;color:#1f2933">\n${paragraphs}\n</body></html>`;
 }
 
 export class MailerError extends Error {

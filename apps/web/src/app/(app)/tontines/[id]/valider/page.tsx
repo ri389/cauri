@@ -72,7 +72,7 @@ export default async function ReviewPage({ params }: { params: Promise<{ id: str
                 {declaration.reference && (
                   <>
                     <dt className="text-muted">Référence</dt>
-                    <dd className="m-0 font-mono">{declaration.reference}</dd>
+                    <dd className="m-0">{declaration.reference}</dd>
                   </>
                 )}
                 <dt className="text-muted">Déclaré le</dt>

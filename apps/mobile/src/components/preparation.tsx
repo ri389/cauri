@@ -10,7 +10,7 @@ import {
 } from '@cauri/contracts';
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { Platform, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { api, ApiProblem } from '@/lib/api';
 import { useLoader } from '@/lib/use-api';
 import { useSubmit } from '@/lib/use-submit';
@@ -381,7 +381,7 @@ function DrawCard({ tontine }: { tontine: Tontine }) {
             démarrage, la graine est révélée et chacun peut vérifier que l’ordre n’a pas été choisi.
           </Label>
           <View style={styles.hash}>
-            <Text size={12} style={styles.mono} selectable>
+            <Text size={12} selectable>
               {draw.data.seedCommitment}
             </Text>
           </View>
@@ -510,5 +510,4 @@ const styles = StyleSheet.create({
   },
   position: { width: 24, textAlign: 'center', fontVariant: ['tabular-nums'] },
   hash: { borderRadius: radius.field, backgroundColor: colors.canvas, padding: 12 },
-  mono: { fontFamily: Platform.select({ ios: 'Menlo', default: 'monospace' }) },
 });

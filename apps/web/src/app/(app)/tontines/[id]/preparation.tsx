@@ -152,7 +152,7 @@ async function OrderCard({ tontine, members }: { tontine: Tontine; members: read
               démarrage, la graine est révélée et chacun peut vérifier que l’ordre n’a pas été
               choisi.
             </p>
-            <p className="m-0 rounded-xl bg-canvas px-3.5 py-3 font-mono text-xs break-all">
+            <p className="m-0 rounded-xl bg-canvas px-3.5 py-3 text-xs break-all">
               {draw.seedCommitment}
             </p>
             <Link
